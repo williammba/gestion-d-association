@@ -1,0 +1,20 @@
+{
+  "appId": "app.lovable.8f83687d962747f081c87e68523b83e1",
+  "appName": "AJBA Tontine Management",
+  "webDir": "dist",
+  "server": {
+    "url": "https://8f83687d-9627-47f0-81c8-7e68523b83e1.lovableproject.com?forceHideBadge=true",
+    "cleartext": true
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 2000,
+      "backgroundColor": "#007A33",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "style": "Light",
+      "backgroundColor": "#007A33"
+    }
+  }
+}
