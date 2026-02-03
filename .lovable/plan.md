@@ -1,5 +1,6 @@
+# Plan d'Implémentation : Application AJBA Tontine Management ✅
 
-# Plan d'Implémentation : Application AJBA Tontine Management
+## Statut : IMPLÉMENTÉ
 
 ## Vue d'ensemble
 Application de gestion de tontine pour l'Association des Jeunes Bansoa de l'Adamaoua (AJBA), reproduisant fidèlement l'application Expo fournie, adaptée pour le web avec Capacitor pour Android.
