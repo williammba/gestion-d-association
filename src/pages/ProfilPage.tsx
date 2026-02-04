@@ -7,21 +7,17 @@ import {
   DialogContent, 
   DialogHeader, 
   DialogTitle,
-  DialogDescription,
   DialogFooter
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { MemberAvatar } from '@/components/MemberAvatar';
+import { useAuth } from '@/contexts/AuthContext';
 import { 
-  members, 
-  bankTransactions,
   getRoleLabel, 
   formatCurrency, 
   formatDate,
-  formatDateShort
+  formatDateShort,
+  bankTransactions
 } from '@/data/mockData';
-import { Member } from '@/types';
 import { 
   User, 
   Phone, 
@@ -30,97 +26,32 @@ import {
   Wallet,
   LogOut,
   Info,
-  Lock,
   ArrowDownLeft,
   ArrowUpRight,
   Settings
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-// Simule un membre connecté
-const currentUser = members[0];
-
 const ProfilPage = () => {
-  const [showLoginModal, setShowLoginModal] = useState(false);
+  const { currentMember, logout, isAdmin, loginType } = useAuth();
   const [showAboutModal, setShowAboutModal] = useState(false);
-  const [isLoggedIn, setIsLoggedIn] = useState(true);
-  const [pin, setPin] = useState('');
-  const [loginError, setLoginError] = useState('');
 
-  // Transactions personnelles
-  const myTransactions = bankTransactions
-    .filter(t => t.memberId === currentUser.id)
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-
-  const handleLogin = () => {
-    if (pin === '1234') {
-      setIsLoggedIn(true);
-      setShowLoginModal(false);
-      setPin('');
-      setLoginError('');
-    } else {
-      setLoginError('Code PIN incorrect');
-    }
-  };
-
-  const handleLogout = () => {
-    setIsLoggedIn(false);
-  };
-
-  if (!isLoggedIn) {
+  if (!currentMember) {
     return (
-      <div className="min-h-screen flex flex-col">
-        {/* Header */}
-        <div className="bg-primary px-4 pt-6 pb-4">
-          <h1 className="text-xl font-bold text-primary-foreground">Connexion</h1>
-        </div>
-
-        <div className="flex-1 flex items-center justify-center p-4">
-          <Card className="w-full max-w-sm">
-            <CardHeader className="text-center">
-              <div className="h-20 w-20 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
-                <span className="text-4xl font-bold text-primary">A</span>
-              </div>
-              <CardTitle>AJBA Tontine</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label>Numéro de téléphone</Label>
-                <Input 
-                  type="tel" 
-                  placeholder="+237 6XX XXX XXX"
-                  defaultValue={currentUser.phone}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Code PIN</Label>
-                <Input 
-                  type="password" 
-                  placeholder="••••"
-                  maxLength={4}
-                  value={pin}
-                  onChange={(e) => {
-                    setPin(e.target.value);
-                    setLoginError('');
-                  }}
-                />
-                {loginError && (
-                  <p className="text-xs text-destructive">{loginError}</p>
-                )}
-              </div>
-              <Button className="w-full" onClick={handleLogin}>
-                <Lock className="h-4 w-4 mr-2" />
-                Se connecter
-              </Button>
-              <p className="text-xs text-center text-muted-foreground">
-                Code PIN par défaut : 1234
-              </p>
-            </CardContent>
-          </Card>
-        </div>
+      <div className="min-h-screen flex items-center justify-center">
+        <p className="text-muted-foreground">Aucun profil disponible</p>
       </div>
     );
   }
+
+  // Transactions personnelles
+  const myTransactions = bankTransactions
+    .filter(t => t.memberId === currentMember.id)
+    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+  const handleLogout = () => {
+    logout();
+  };
 
   return (
     <div className="min-h-screen pb-20">
@@ -139,14 +70,26 @@ const ProfilPage = () => {
         </div>
         
         <div className="flex items-center gap-4">
-          <MemberAvatar member={currentUser} size="lg" />
+          <MemberAvatar member={currentMember} size="lg" />
           <div>
             <h2 className="text-lg font-semibold text-primary-foreground">
-              {currentUser.firstName} {currentUser.lastName}
+              {currentMember.firstName} {currentMember.lastName}
             </h2>
-            <Badge className="bg-primary-foreground/20 text-primary-foreground border-0 mt-1">
-              {getRoleLabel(currentUser.role)}
-            </Badge>
+            <div className="flex items-center gap-2 mt-1">
+              <Badge className="bg-primary-foreground/20 text-primary-foreground border-0">
+                {getRoleLabel(currentMember.role)}
+              </Badge>
+              {isAdmin && (
+                <Badge className="bg-accent text-accent-foreground border-0">
+                  Admin
+                </Badge>
+              )}
+            </div>
+            {loginType === 'admin' && (
+              <p className="text-xs text-primary-foreground/70 mt-1">
+                Connecté en mode administrateur
+              </p>
+            )}
           </div>
         </div>
       </div>
@@ -163,21 +106,21 @@ const ProfilPage = () => {
           <CardContent className="space-y-3">
             <div className="flex items-center gap-3 text-sm">
               <Phone className="h-4 w-4 text-muted-foreground" />
-              <span>{currentUser.phone}</span>
+              <span>{currentMember.phone}</span>
             </div>
-            {currentUser.email && (
+            {currentMember.email && (
               <div className="flex items-center gap-3 text-sm">
                 <Mail className="h-4 w-4 text-muted-foreground" />
-                <span>{currentUser.email}</span>
+                <span>{currentMember.email}</span>
               </div>
             )}
             <div className="flex items-center gap-3 text-sm">
               <Calendar className="h-4 w-4 text-muted-foreground" />
-              <span>Membre depuis {formatDate(currentUser.dateAdhesion)}</span>
+              <span>Membre depuis {formatDate(currentMember.dateAdhesion)}</span>
             </div>
             <div className="flex items-center gap-3 text-sm">
               <Wallet className="h-4 w-4 text-muted-foreground" />
-              <span>Position tontine : #{currentUser.positionTontineHebdo}</span>
+              <span>Position tontine : #{currentMember.positionTontineHebdo}</span>
             </div>
           </CardContent>
         </Card>
@@ -188,7 +131,7 @@ const ProfilPage = () => {
             <CardContent className="p-4">
               <p className="text-xs text-muted-foreground mb-1">Banque Scolaire</p>
               <p className="text-xl font-bold text-primary">
-                {formatCurrency(currentUser.soldeScolaire)}
+                {formatCurrency(currentMember.soldeScolaire)}
               </p>
             </CardContent>
           </Card>
@@ -196,7 +139,7 @@ const ProfilPage = () => {
             <CardContent className="p-4">
               <p className="text-xs text-muted-foreground mb-1">Banque Annuelle</p>
               <p className="text-xl font-bold text-secondary-foreground">
-                {formatCurrency(currentUser.soldeAnnuelle)}
+                {formatCurrency(currentMember.soldeAnnuelle)}
               </p>
             </CardContent>
           </Card>

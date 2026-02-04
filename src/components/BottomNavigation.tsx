@@ -1,6 +1,7 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import { Home, Users, Landmark, Wallet, Calendar, User } from 'lucide-react';
+import { Home, Users, Landmark, Wallet, Calendar, User, Settings } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/contexts/AuthContext';
 
 const navItems = [
   { path: '/', icon: Home, label: 'Accueil' },
@@ -13,11 +14,17 @@ const navItems = [
 
 export const BottomNavigation = () => {
   const location = useLocation();
+  const { isAdmin } = useAuth();
+
+  // Ajouter Paramètres si admin
+  const displayItems = isAdmin 
+    ? [...navItems.slice(0, -1), { path: '/parametres', icon: Settings, label: 'Paramètres' }, navItems[navItems.length - 1]]
+    : navItems;
 
   return (
     <nav className="bottom-nav z-50">
-      <div className="flex items-center justify-around px-2">
-        {navItems.map(({ path, icon: Icon, label }) => {
+      <div className="flex items-center justify-around px-1">
+        {displayItems.map(({ path, icon: Icon, label }) => {
           const isActive = location.pathname === path;
           return (
             <NavLink

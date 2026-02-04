@@ -20,7 +20,7 @@ export interface Member {
   dateAdhesion: string;
   positionTontineHebdo: number; // Position dans le cycle (1-25)
   isActive: boolean;
-  pin?: string; // Code PIN pour connexion
+  pin: string; // Code PIN pour connexion
   soldeScolaire: number;
   soldeAnnuelle: number;
 }
@@ -41,13 +41,24 @@ export interface Tontine {
 }
 
 export type BankType = 'scolaire' | 'annuelle';
+export type CaisseType = 'secours' | 'sanctions';
 
 export interface BankTransaction {
   id: string;
   memberId: string;
-  type: 'depot' | 'retrait';
+  type: 'depot' | 'retrait' | 'achat';
   montant: number;
   bankType: BankType;
+  date: string;
+  description?: string;
+}
+
+export interface CaisseTransaction {
+  id: string;
+  memberId: string;
+  type: 'entree' | 'sortie';
+  montant: number;
+  caisseType: CaisseType;
   date: string;
   description?: string;
 }
@@ -57,6 +68,12 @@ export interface BankAccount {
   soldeTotal: number;
   tauxInteret: number;
   conditionsRetrait: string;
+}
+
+export interface CaisseAccount {
+  type: CaisseType;
+  soldeTotal: number;
+  description: string;
 }
 
 export type SeanceStatus = 'planifiee' | 'terminee' | 'annulee';
@@ -106,4 +123,11 @@ export interface TontinePayment {
 export interface AuthState {
   isAuthenticated: boolean;
   currentMember: Member | null;
+  isAdmin: boolean; // Président ou Secrétaire
+  loginType: 'admin' | 'member' | null;
 }
+
+// Génération de PIN
+export const generatePin = (): string => {
+  return Math.floor(1000 + Math.random() * 9000).toString();
+};
