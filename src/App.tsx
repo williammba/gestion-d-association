@@ -2,17 +2,43 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
 import HomePage from "./pages/HomePage";
 import MembresPage from "./pages/MembresPage";
 import TontinesPage from "./pages/TontinesPage";
-import BanquesPage from "./pages/BanquesPage";
+import BanquesFinancesPage from "./pages/BanquesFinancesPage";
 import SeancesPage from "./pages/SeancesPage";
 import ProfilPage from "./pages/ProfilPage";
+import ParametresPage from "./pages/ParametresPage";
+import LoginPage from "./pages/LoginPage";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
+
+const ProtectedRoutes = () => {
+  const { isAuthenticated } = useAuth();
+
+  if (!isAuthenticated) {
+    return <LoginPage />;
+  }
+
+  return (
+    <AppLayout>
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/membres" element={<MembresPage />} />
+        <Route path="/tontines" element={<TontinesPage />} />
+        <Route path="/banques" element={<BanquesFinancesPage />} />
+        <Route path="/seances" element={<SeancesPage />} />
+        <Route path="/profil" element={<ProfilPage />} />
+        <Route path="/parametres" element={<ParametresPage />} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </AppLayout>
+  );
+};
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -20,17 +46,9 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
-        <AppLayout>
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/membres" element={<MembresPage />} />
-            <Route path="/tontines" element={<TontinesPage />} />
-            <Route path="/banques" element={<BanquesPage />} />
-            <Route path="/seances" element={<SeancesPage />} />
-            <Route path="/profil" element={<ProfilPage />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </AppLayout>
+        <AuthProvider>
+          <ProtectedRoutes />
+        </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>
