@@ -4,10 +4,12 @@ export type MemberRole =
   | 'president' 
   | 'vice-president' 
   | 'tresorier' 
-  | 'tresorier-adjoint'
   | 'secretaire' 
   | 'secretaire-adjoint'
   | 'commissaire'
+  | 'commissaire-adjoint'
+  | 'senseur'
+  | 'vice-senseur'
   | 'membre';
 
 export interface Member {
@@ -16,6 +18,7 @@ export interface Member {
   lastName: string;
   phone: string;
   email?: string;
+  dateNaissance?: string;
   role: MemberRole;
   dateAdhesion: string;
   positionTontineHebdo: number; // Position dans le cycle (1-25)
@@ -74,6 +77,43 @@ export interface CaisseAccount {
   type: CaisseType;
   soldeTotal: number;
   description: string;
+}
+
+// Emprunt / Loan
+export interface Loan {
+  id: string;
+  memberId: string;
+  bankType: BankType;
+  montantEmprunte: number;
+  tauxInteret: number;
+  montantARembourser: number;
+  dateEmprunt: string;
+  dateRemboursement: string;
+  isRembourse: boolean;
+}
+
+// Document types
+export type DocumentType = 'statuts' | 'reglement' | 'liste_membres' | 'pv_reunion';
+
+export interface AssociationDocument {
+  id: string;
+  type: DocumentType;
+  titre: string;
+  description?: string;
+  fileUrl: string;
+  fileName: string;
+  uploadedAt: string;
+}
+
+// Transaction récente pour la page d'accueil
+export interface RecentTransaction {
+  id: string;
+  memberId: string;
+  type: string;
+  category: string;
+  montant: number;
+  date: string;
+  description?: string;
 }
 
 export type SeanceStatus = 'planifiee' | 'terminee' | 'annulee';

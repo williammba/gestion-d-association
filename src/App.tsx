@@ -12,6 +12,7 @@ import BanquesFinancesPage from "./pages/BanquesFinancesPage";
 import SeancesPage from "./pages/SeancesPage";
 import ProfilPage from "./pages/ProfilPage";
 import ParametresPage from "./pages/ParametresPage";
+import DocumentsPage from "./pages/DocumentsPage";
 import LoginPage from "./pages/LoginPage";
 import NotFound from "./pages/NotFound";
 
@@ -34,6 +35,7 @@ const ProtectedRoutes = () => {
         <Route path="/seances" element={<SeancesPage />} />
         <Route path="/profil" element={<ProfilPage />} />
         <Route path="/parametres" element={<ParametresPage />} />
+        <Route path="/documents" element={<DocumentsPage />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </AppLayout>

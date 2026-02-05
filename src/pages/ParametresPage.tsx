@@ -32,14 +32,17 @@ import {
   Check,
   UserPlus,
   Key,
-  Search
+  Search,
+  Edit,
+  X
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const ParametresPage = () => {
-  const { members, addMember, regeneratePin, isAdmin } = useAuth();
+  const { members, addMember, regeneratePin, isAdmin, updateMembers } = useAuth();
   const [showAddModal, setShowAddModal] = useState(false);
   const [showPinModal, setShowPinModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
   const [newPin, setNewPin] = useState('');
   const [copied, setCopied] = useState(false);
@@ -51,9 +54,22 @@ const ParametresPage = () => {
     lastName: '',
     phone: '',
     email: '',
+    dateNaissance: '',
+    dateAdhesion: new Date().toISOString().split('T')[0],
     role: 'membre' as MemberRole,
   });
   const [generatedPin, setGeneratedPin] = useState('');
+
+  // Form state for edit member
+  const [editFormData, setEditFormData] = useState({
+    firstName: '',
+    lastName: '',
+    phone: '',
+    email: '',
+    dateNaissance: '',
+    dateAdhesion: '',
+    role: 'membre' as MemberRole,
+  });
 
   const filteredMembers = members.filter(m => 
     `${m.firstName} ${m.lastName}`.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -64,8 +80,13 @@ const ParametresPage = () => {
     const pin = generatePin();
     const newMember: Member = {
       id: Date.now().toString(),
-      ...formData,
-      dateAdhesion: new Date().toISOString().split('T')[0],
+      firstName: formData.firstName,
+      lastName: formData.lastName,
+      phone: formData.phone,
+      email: formData.email || undefined,
+      dateNaissance: formData.dateNaissance || undefined,
+      dateAdhesion: formData.dateAdhesion,
+      role: formData.role,
       positionTontineHebdo: members.length + 1,
       isActive: true,
       pin,
@@ -80,8 +101,48 @@ const ParametresPage = () => {
       lastName: '',
       phone: '',
       email: '',
+      dateNaissance: '',
+      dateAdhesion: new Date().toISOString().split('T')[0],
       role: 'membre',
     });
+  };
+
+  const handleEditMember = (member: Member) => {
+    setSelectedMember(member);
+    setEditFormData({
+      firstName: member.firstName,
+      lastName: member.lastName,
+      phone: member.phone,
+      email: member.email || '',
+      dateNaissance: member.dateNaissance || '',
+      dateAdhesion: member.dateAdhesion,
+      role: member.role,
+    });
+    setShowEditModal(true);
+  };
+
+  const handleSaveEdit = () => {
+    if (!selectedMember) return;
+    
+    const updatedMembers = members.map(m => {
+      if (m.id === selectedMember.id) {
+        return {
+          ...m,
+          firstName: editFormData.firstName,
+          lastName: editFormData.lastName,
+          phone: editFormData.phone,
+          email: editFormData.email || undefined,
+          dateNaissance: editFormData.dateNaissance || undefined,
+          dateAdhesion: editFormData.dateAdhesion,
+          role: editFormData.role,
+        };
+      }
+      return m;
+    });
+    
+    updateMembers(updatedMembers);
+    setShowEditModal(false);
+    setSelectedMember(null);
   };
 
   const handleRegeneratePin = (member: Member) => {
@@ -172,14 +233,24 @@ const ParametresPage = () => {
                         </p>
                       </div>
                     </div>
-                    <Button 
-                      variant="outline" 
-                      size="sm"
-                      onClick={() => handleRegeneratePin(member)}
-                    >
-                      <RefreshCw className="h-3 w-3 mr-1" />
-                      PIN
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button 
+                        variant="outline" 
+                        size="sm"
+                        onClick={() => handleEditMember(member)}
+                      >
+                        <Edit className="h-3 w-3 mr-1" />
+                        Modifier
+                      </Button>
+                      <Button 
+                        variant="outline" 
+                        size="sm"
+                        onClick={() => handleRegeneratePin(member)}
+                      >
+                        <RefreshCw className="h-3 w-3 mr-1" />
+                        PIN
+                      </Button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -220,6 +291,25 @@ const ParametresPage = () => {
                   </div>
                 </div>
 
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-2">
+                    <Label>Date de naissance</Label>
+                    <Input 
+                      type="date"
+                      value={formData.dateNaissance}
+                      onChange={(e) => setFormData({...formData, dateNaissance: e.target.value})}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Date d'inscription</Label>
+                    <Input 
+                      type="date"
+                      value={formData.dateAdhesion}
+                      onChange={(e) => setFormData({...formData, dateAdhesion: e.target.value})}
+                    />
+                  </div>
+                </div>
+
                 <div className="space-y-2">
                   <Label>Téléphone</Label>
                   <Input 
@@ -250,10 +340,16 @@ const ParametresPage = () => {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="membre">Membre</SelectItem>
-                      <SelectItem value="commissaire">Commissaire</SelectItem>
+                      <SelectItem value="president">Président</SelectItem>
+                      <SelectItem value="vice-president">Vice-Président</SelectItem>
+                      <SelectItem value="secretaire">Secrétaire</SelectItem>
                       <SelectItem value="secretaire-adjoint">Secrétaire Adjoint</SelectItem>
-                      <SelectItem value="tresorier-adjoint">Trésorier Adjoint</SelectItem>
+                      <SelectItem value="tresorier">Trésorier</SelectItem>
+                      <SelectItem value="commissaire">Commissaire</SelectItem>
+                      <SelectItem value="commissaire-adjoint">Commissaire Adjoint</SelectItem>
+                      <SelectItem value="senseur">Senseur</SelectItem>
+                      <SelectItem value="vice-senseur">Vice-Senseur</SelectItem>
+                      <SelectItem value="membre">Membre</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -347,6 +443,114 @@ const ParametresPage = () => {
           <DialogFooter>
             <Button onClick={() => setShowPinModal(false)} className="w-full">
               Fermer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Modifier membre */}
+      <Dialog open={showEditModal} onOpenChange={setShowEditModal}>
+        <DialogContent className="max-w-md mx-4">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Edit className="h-5 w-5 text-primary" />
+              Modifier le membre
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label>Prénom</Label>
+                <Input 
+                  placeholder="Prénom"
+                  value={editFormData.firstName}
+                  onChange={(e) => setEditFormData({...editFormData, firstName: e.target.value})}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Nom</Label>
+                <Input 
+                  placeholder="Nom"
+                  value={editFormData.lastName}
+                  onChange={(e) => setEditFormData({...editFormData, lastName: e.target.value})}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label>Date de naissance</Label>
+                <Input 
+                  type="date"
+                  value={editFormData.dateNaissance}
+                  onChange={(e) => setEditFormData({...editFormData, dateNaissance: e.target.value})}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Date d'inscription</Label>
+                <Input 
+                  type="date"
+                  value={editFormData.dateAdhesion}
+                  onChange={(e) => setEditFormData({...editFormData, dateAdhesion: e.target.value})}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Téléphone</Label>
+              <Input 
+                type="tel"
+                placeholder="+237 6XX XXX XXX"
+                value={editFormData.phone}
+                onChange={(e) => setEditFormData({...editFormData, phone: e.target.value})}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Email (optionnel)</Label>
+              <Input 
+                type="email"
+                placeholder="email@example.com"
+                value={editFormData.email}
+                onChange={(e) => setEditFormData({...editFormData, email: e.target.value})}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Rôle</Label>
+              <Select 
+                value={editFormData.role} 
+                onValueChange={(v) => setEditFormData({...editFormData, role: v as MemberRole})}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="president">Président</SelectItem>
+                  <SelectItem value="vice-president">Vice-Président</SelectItem>
+                  <SelectItem value="secretaire">Secrétaire</SelectItem>
+                  <SelectItem value="secretaire-adjoint">Secrétaire Adjoint</SelectItem>
+                  <SelectItem value="tresorier">Trésorier</SelectItem>
+                  <SelectItem value="commissaire">Commissaire</SelectItem>
+                  <SelectItem value="commissaire-adjoint">Commissaire Adjoint</SelectItem>
+                  <SelectItem value="senseur">Senseur</SelectItem>
+                  <SelectItem value="vice-senseur">Vice-Senseur</SelectItem>
+                  <SelectItem value="membre">Membre</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setShowEditModal(false)}>
+              Annuler
+            </Button>
+            <Button 
+              onClick={handleSaveEdit}
+              disabled={!editFormData.firstName || !editFormData.lastName || !editFormData.phone}
+            >
+              Enregistrer
             </Button>
           </DialogFooter>
         </DialogContent>

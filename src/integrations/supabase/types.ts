@@ -1,0 +1,762 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.1"
+  }
+  public: {
+    Tables: {
+      bank_accounts: {
+        Row: {
+          conditions_retrait: string | null
+          created_at: string
+          id: string
+          solde_total: number
+          taux_interet: number
+          type: Database["public"]["Enums"]["bank_type"]
+          updated_at: string
+        }
+        Insert: {
+          conditions_retrait?: string | null
+          created_at?: string
+          id?: string
+          solde_total?: number
+          taux_interet?: number
+          type: Database["public"]["Enums"]["bank_type"]
+          updated_at?: string
+        }
+        Update: {
+          conditions_retrait?: string | null
+          created_at?: string
+          id?: string
+          solde_total?: number
+          taux_interet?: number
+          type?: Database["public"]["Enums"]["bank_type"]
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      bank_transactions: {
+        Row: {
+          bank_type: Database["public"]["Enums"]["bank_type"]
+          created_at: string
+          date: string
+          description: string | null
+          id: string
+          member_id: string
+          montant: number
+          type: Database["public"]["Enums"]["transaction_type"]
+        }
+        Insert: {
+          bank_type: Database["public"]["Enums"]["bank_type"]
+          created_at?: string
+          date?: string
+          description?: string | null
+          id?: string
+          member_id: string
+          montant: number
+          type: Database["public"]["Enums"]["transaction_type"]
+        }
+        Update: {
+          bank_type?: Database["public"]["Enums"]["bank_type"]
+          created_at?: string
+          date?: string
+          description?: string | null
+          id?: string
+          member_id?: string
+          montant?: number
+          type?: Database["public"]["Enums"]["transaction_type"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bank_transactions_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      caisse_accounts: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          solde_total: number
+          type: Database["public"]["Enums"]["caisse_type"]
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          solde_total?: number
+          type: Database["public"]["Enums"]["caisse_type"]
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          solde_total?: number
+          type?: Database["public"]["Enums"]["caisse_type"]
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      caisse_transactions: {
+        Row: {
+          caisse_type: Database["public"]["Enums"]["caisse_type"]
+          created_at: string
+          date: string
+          description: string | null
+          id: string
+          member_id: string | null
+          montant: number
+          type: string
+        }
+        Insert: {
+          caisse_type: Database["public"]["Enums"]["caisse_type"]
+          created_at?: string
+          date?: string
+          description?: string | null
+          id?: string
+          member_id?: string | null
+          montant: number
+          type: string
+        }
+        Update: {
+          caisse_type?: Database["public"]["Enums"]["caisse_type"]
+          created_at?: string
+          date?: string
+          description?: string | null
+          id?: string
+          member_id?: string | null
+          montant?: number
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "caisse_transactions_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      documents: {
+        Row: {
+          created_at: string
+          description: string | null
+          file_name: string
+          file_url: string
+          id: string
+          titre: string
+          type: Database["public"]["Enums"]["document_type"]
+          updated_at: string
+          uploaded_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          file_name: string
+          file_url: string
+          id?: string
+          titre: string
+          type: Database["public"]["Enums"]["document_type"]
+          updated_at?: string
+          uploaded_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          file_name?: string
+          file_url?: string
+          id?: string
+          titre?: string
+          type?: Database["public"]["Enums"]["document_type"]
+          updated_at?: string
+          uploaded_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "documents_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      loans: {
+        Row: {
+          bank_type: Database["public"]["Enums"]["bank_type"]
+          created_at: string
+          date_emprunt: string
+          date_remboursement: string
+          id: string
+          is_rembourse: boolean
+          member_id: string
+          montant_a_rembourser: number
+          montant_emprunte: number
+          taux_interet: number
+        }
+        Insert: {
+          bank_type: Database["public"]["Enums"]["bank_type"]
+          created_at?: string
+          date_emprunt?: string
+          date_remboursement: string
+          id?: string
+          is_rembourse?: boolean
+          member_id: string
+          montant_a_rembourser: number
+          montant_emprunte: number
+          taux_interet: number
+        }
+        Update: {
+          bank_type?: Database["public"]["Enums"]["bank_type"]
+          created_at?: string
+          date_emprunt?: string
+          date_remboursement?: string
+          id?: string
+          is_rembourse?: boolean
+          member_id?: string
+          montant_a_rembourser?: number
+          montant_emprunte?: number
+          taux_interet?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "loans_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      members: {
+        Row: {
+          created_at: string
+          date_adhesion: string
+          date_naissance: string | null
+          email: string | null
+          first_name: string
+          id: string
+          is_active: boolean
+          last_name: string
+          phone: string
+          pin: string
+          position_tontine_hebdo: number | null
+          role: Database["public"]["Enums"]["member_role"]
+          solde_annuelle: number
+          solde_scolaire: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          date_adhesion?: string
+          date_naissance?: string | null
+          email?: string | null
+          first_name: string
+          id?: string
+          is_active?: boolean
+          last_name: string
+          phone: string
+          pin: string
+          position_tontine_hebdo?: number | null
+          role?: Database["public"]["Enums"]["member_role"]
+          solde_annuelle?: number
+          solde_scolaire?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          date_adhesion?: string
+          date_naissance?: string | null
+          email?: string | null
+          first_name?: string
+          id?: string
+          is_active?: boolean
+          last_name?: string
+          phone?: string
+          pin?: string
+          position_tontine_hebdo?: number | null
+          role?: Database["public"]["Enums"]["member_role"]
+          solde_annuelle?: number
+          solde_scolaire?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      nouvelles_famille: {
+        Row: {
+          created_at: string
+          date: string
+          description: string
+          id: string
+          member_id: string
+          montant_solidarite: number | null
+          titre: string
+          type: Database["public"]["Enums"]["event_type"]
+        }
+        Insert: {
+          created_at?: string
+          date?: string
+          description: string
+          id?: string
+          member_id: string
+          montant_solidarite?: number | null
+          titre: string
+          type: Database["public"]["Enums"]["event_type"]
+        }
+        Update: {
+          created_at?: string
+          date?: string
+          description?: string
+          id?: string
+          member_id?: string
+          montant_solidarite?: number | null
+          titre?: string
+          type?: Database["public"]["Enums"]["event_type"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nouvelles_famille_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recent_transactions: {
+        Row: {
+          category: string
+          created_at: string
+          date: string
+          description: string | null
+          id: string
+          member_id: string
+          montant: number
+          type: string
+        }
+        Insert: {
+          category: string
+          created_at?: string
+          date?: string
+          description?: string | null
+          id?: string
+          member_id: string
+          montant: number
+          type: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          date?: string
+          description?: string | null
+          id?: string
+          member_id?: string
+          montant?: number
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recent_transactions_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      seance_presences: {
+        Row: {
+          created_at: string
+          id: string
+          member_id: string
+          seance_id: string
+          status: Database["public"]["Enums"]["presence_status"]
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          member_id: string
+          seance_id: string
+          status?: Database["public"]["Enums"]["presence_status"]
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          member_id?: string
+          seance_id?: string
+          status?: Database["public"]["Enums"]["presence_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "seance_presences_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "seance_presences_seance_id_fkey"
+            columns: ["seance_id"]
+            isOneToOne: false
+            referencedRelation: "seances"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      seances: {
+        Row: {
+          created_at: string
+          date: string
+          heure: string
+          id: string
+          lieu: string
+          ordre_jour: string[]
+          president_seance_id: string | null
+          secretaire_seance_id: string | null
+          status: Database["public"]["Enums"]["seance_status"]
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          date: string
+          heure: string
+          id?: string
+          lieu: string
+          ordre_jour?: string[]
+          president_seance_id?: string | null
+          secretaire_seance_id?: string | null
+          status?: Database["public"]["Enums"]["seance_status"]
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          date?: string
+          heure?: string
+          id?: string
+          lieu?: string
+          ordre_jour?: string[]
+          president_seance_id?: string | null
+          secretaire_seance_id?: string | null
+          status?: Database["public"]["Enums"]["seance_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "seances_president_seance_id_fkey"
+            columns: ["president_seance_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "seances_secretaire_seance_id_fkey"
+            columns: ["secretaire_seance_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tontine_payments: {
+        Row: {
+          created_at: string
+          date: string
+          id: string
+          is_paid: boolean
+          member_id: string
+          montant: number
+          semaine: number
+          tontine_id: string
+        }
+        Insert: {
+          created_at?: string
+          date?: string
+          id?: string
+          is_paid?: boolean
+          member_id: string
+          montant: number
+          semaine: number
+          tontine_id: string
+        }
+        Update: {
+          created_at?: string
+          date?: string
+          id?: string
+          is_paid?: boolean
+          member_id?: string
+          montant?: number
+          semaine?: number
+          tontine_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tontine_payments_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tontine_payments_tontine_id_fkey"
+            columns: ["tontine_id"]
+            isOneToOne: false
+            referencedRelation: "tontines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tontines: {
+        Row: {
+          created_at: string
+          cycle_actuel: number
+          date_debut: string
+          id: string
+          is_active: boolean
+          montant_cotisation: number
+          name: string
+          prochain_beneficiaire_id: string | null
+          total_collecte: number
+          total_cycles: number
+          type: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          cycle_actuel?: number
+          date_debut: string
+          id?: string
+          is_active?: boolean
+          montant_cotisation: number
+          name: string
+          prochain_beneficiaire_id?: string | null
+          total_collecte?: number
+          total_cycles: number
+          type: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          cycle_actuel?: number
+          date_debut?: string
+          id?: string
+          is_active?: boolean
+          montant_cotisation?: number
+          name?: string
+          prochain_beneficiaire_id?: string | null
+          total_collecte?: number
+          total_cycles?: number
+          type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tontines_prochain_beneficiaire_id_fkey"
+            columns: ["prochain_beneficiaire_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      [_ in never]: never
+    }
+    Enums: {
+      bank_type: "scolaire" | "annuelle"
+      caisse_type: "secours" | "sanctions"
+      document_type: "statuts" | "reglement" | "liste_membres" | "pv_reunion"
+      event_type: "naissance" | "mariage" | "deces" | "promotion" | "autre"
+      member_role:
+        | "president"
+        | "vice-president"
+        | "secretaire"
+        | "secretaire-adjoint"
+        | "commissaire"
+        | "commissaire-adjoint"
+        | "tresorier"
+        | "senseur"
+        | "vice-senseur"
+        | "membre"
+      presence_status: "present" | "absent" | "excuse"
+      seance_status: "planifiee" | "terminee" | "annulee"
+      transaction_type:
+        | "depot"
+        | "retrait"
+        | "achat"
+        | "emprunt"
+        | "remboursement"
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {
+      bank_type: ["scolaire", "annuelle"],
+      caisse_type: ["secours", "sanctions"],
+      document_type: ["statuts", "reglement", "liste_membres", "pv_reunion"],
+      event_type: ["naissance", "mariage", "deces", "promotion", "autre"],
+      member_role: [
+        "president",
+        "vice-president",
+        "secretaire",
+        "secretaire-adjoint",
+        "commissaire",
+        "commissaire-adjoint",
+        "tresorier",
+        "senseur",
+        "vice-senseur",
+        "membre",
+      ],
+      presence_status: ["present", "absent", "excuse"],
+      seance_status: ["planifiee", "terminee", "annulee"],
+      transaction_type: [
+        "depot",
+        "retrait",
+        "achat",
+        "emprunt",
+        "remboursement",
+      ],
+    },
+  },
+} as const
