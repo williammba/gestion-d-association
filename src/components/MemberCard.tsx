@@ -20,13 +20,16 @@ const getRoleBadgeClass = (role: Member['role']): string => {
     case 'vice-president':
       return 'bg-primary/80 text-primary-foreground';
     case 'tresorier':
-    case 'tresorier-adjoint':
       return 'bg-secondary text-secondary-foreground';
     case 'secretaire':
     case 'secretaire-adjoint':
       return 'bg-accent text-accent-foreground';
     case 'commissaire':
+    case 'commissaire-adjoint':
       return 'bg-blue-500 text-white';
+    case 'senseur':
+    case 'vice-senseur':
+      return 'bg-orange-500 text-white';
     default:
       return 'bg-muted text-muted-foreground';
   }

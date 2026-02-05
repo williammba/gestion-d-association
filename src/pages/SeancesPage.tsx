@@ -2,14 +2,27 @@ import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { 
   Dialog, 
   DialogContent, 
-  DialogHeader, 
-  DialogTitle
+  DialogHeader,
+  DialogTitle,
+  DialogFooter
 } from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select';
 import { SectionHeader } from '@/components/SectionHeader';
 import { MemberAvatar } from '@/components/MemberAvatar';
+import { MemberSearchSelect } from '@/components/MemberSearchSelect';
+import { useAuth } from '@/contexts/AuthContext';
 import { 
   seances, 
   members,
@@ -27,15 +40,32 @@ import {
   XCircle,
   AlertCircle,
   ChevronRight,
-  FileText
+  FileText,
+  Plus,
+  Edit,
+  Trash2
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const SeancesPage = () => {
+  const { isAdmin } = useAuth();
   const [selectedSeance, setSelectedSeance] = useState<Seance | null>(null);
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [seancesList, setSeancesList] = useState<Seance[]>(seances);
 
-  const prochaineSeance = seances.find(s => s.status === 'planifiee');
-  const seancesPassees = seances.filter(s => s.status !== 'planifiee');
+  // Form state
+  const [formData, setFormData] = useState({
+    date: '',
+    heure: '15:00',
+    lieu: '',
+    presidentSeance: '',
+    secretaireSeance: '',
+    ordreJour: '',
+  });
+
+  const prochaineSeance = seancesList.find(s => s.status === 'planifiee');
+  const seancesPassees = seancesList.filter(s => s.status !== 'planifiee');
 
   const getPresenceCount = (seance: Seance) => {
     const presents = seance.presences.filter(p => p.status === 'present').length;
@@ -64,14 +94,99 @@ const SeancesPage = () => {
     }
   };
 
+  const handleAddSeance = () => {
+    const newSeance: Seance = {
+      id: Date.now().toString(),
+      date: formData.date,
+      heure: formData.heure,
+      lieu: formData.lieu,
+      presidentSeance: formData.presidentSeance,
+      secretaireSeance: formData.secretaireSeance,
+      ordreJour: formData.ordreJour.split('\n').filter(item => item.trim()),
+      status: 'planifiee',
+      presences: [],
+    };
+    
+    setSeancesList([newSeance, ...seancesList]);
+    setShowAddModal(false);
+    setFormData({
+      date: '',
+      heure: '15:00',
+      lieu: '',
+      presidentSeance: '',
+      secretaireSeance: '',
+      ordreJour: '',
+    });
+  };
+
+  const handleEditSeance = (seance: Seance) => {
+    setSelectedSeance(seance);
+    setFormData({
+      date: seance.date,
+      heure: seance.heure,
+      lieu: seance.lieu,
+      presidentSeance: seance.presidentSeance,
+      secretaireSeance: seance.secretaireSeance,
+      ordreJour: seance.ordreJour.join('\n'),
+    });
+    setShowEditModal(true);
+  };
+
+  const handleSaveEdit = () => {
+    if (!selectedSeance) return;
+    
+    setSeancesList(seancesList.map(s => {
+      if (s.id === selectedSeance.id) {
+        return {
+          ...s,
+          date: formData.date,
+          heure: formData.heure,
+          lieu: formData.lieu,
+          presidentSeance: formData.presidentSeance,
+          secretaireSeance: formData.secretaireSeance,
+          ordreJour: formData.ordreJour.split('\n').filter(item => item.trim()),
+        };
+      }
+      return s;
+    }));
+    
+    setShowEditModal(false);
+    setSelectedSeance(null);
+  };
+
+  const handleDeleteSeance = (seanceId: string) => {
+    if (confirm('Êtes-vous sûr de vouloir supprimer cette séance ?')) {
+      setSeancesList(seancesList.filter(s => s.id !== seanceId));
+    }
+  };
+
+  const handleChangeStatus = (seanceId: string, status: Seance['status']) => {
+    setSeancesList(seancesList.map(s => {
+      if (s.id === seanceId) {
+        return { ...s, status };
+      }
+      return s;
+    }));
+  };
+
   return (
     <div className="min-h-screen pb-20">
       {/* Header */}
       <div className="bg-primary px-4 pt-6 pb-4">
-        <h1 className="text-xl font-bold text-primary-foreground mb-2">Séances</h1>
-        <p className="text-sm text-primary-foreground/80">
-          Réunions et présences
-        </p>
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-xl font-bold text-primary-foreground mb-1">Séances</h1>
+            <p className="text-sm text-primary-foreground/80">
+              Réunions et présences
+            </p>
+          </div>
+          {isAdmin && (
+            <Button size="sm" variant="secondary" onClick={() => setShowAddModal(true)}>
+              <Plus className="h-4 w-4 mr-1" />
+              Planifier
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="px-4 py-4 space-y-6">
@@ -95,7 +210,18 @@ const SeancesPage = () => {
                       <span>{prochaineSeance.lieu}</span>
                     </div>
                   </div>
-                  {getStatusBadge(prochaineSeance.status)}
+                  <div className="flex items-center gap-2">
+                    {getStatusBadge(prochaineSeance.status)}
+                    {isAdmin && (
+                      <Button 
+                        size="sm" 
+                        variant="ghost"
+                        onClick={() => handleEditSeance(prochaineSeance)}
+                      >
+                        <Edit className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </div>
                 </div>
 
                 <div className="border-t pt-3 space-y-2">
@@ -147,6 +273,27 @@ const SeancesPage = () => {
                     ))}
                   </ul>
                 </div>
+
+                {isAdmin && (
+                  <div className="border-t pt-3 mt-3 flex gap-2">
+                    <Button 
+                      size="sm" 
+                      className="flex-1"
+                      onClick={() => handleChangeStatus(prochaineSeance.id, 'terminee')}
+                    >
+                      <CheckCircle2 className="h-4 w-4 mr-1" />
+                      Terminer
+                    </Button>
+                    <Button 
+                      size="sm" 
+                      variant="destructive"
+                      onClick={() => handleChangeStatus(prochaineSeance.id, 'annulee')}
+                    >
+                      <XCircle className="h-4 w-4 mr-1" />
+                      Annuler
+                    </Button>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </section>
@@ -267,6 +414,174 @@ const SeancesPage = () => {
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Ajouter séance */}
+      <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
+        <DialogContent className="max-w-md mx-4">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Plus className="h-5 w-5 text-primary" />
+              Planifier une séance
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label>Date</Label>
+                <Input 
+                  type="date"
+                  value={formData.date}
+                  onChange={(e) => setFormData({...formData, date: e.target.value})}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Heure</Label>
+                <Input 
+                  type="time"
+                  value={formData.heure}
+                  onChange={(e) => setFormData({...formData, heure: e.target.value})}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Lieu</Label>
+              <Input 
+                placeholder="Adresse du lieu de réunion"
+                value={formData.lieu}
+                onChange={(e) => setFormData({...formData, lieu: e.target.value})}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Président de séance</Label>
+              <MemberSearchSelect
+                members={members}
+                value={formData.presidentSeance}
+                onValueChange={(v) => setFormData({...formData, presidentSeance: v})}
+                placeholder="Sélectionner le président"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Secrétaire de séance</Label>
+              <MemberSearchSelect
+                members={members}
+                value={formData.secretaireSeance}
+                onValueChange={(v) => setFormData({...formData, secretaireSeance: v})}
+                placeholder="Sélectionner le secrétaire"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Ordre du jour (un point par ligne)</Label>
+              <Textarea 
+                placeholder="Lecture du compte-rendu&#10;Tontine de présence&#10;Tontine hebdomadaire&#10;..."
+                value={formData.ordreJour}
+                onChange={(e) => setFormData({...formData, ordreJour: e.target.value})}
+                rows={5}
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setShowAddModal(false)}>
+              Annuler
+            </Button>
+            <Button 
+              onClick={handleAddSeance}
+              disabled={!formData.date || !formData.lieu}
+            >
+              Planifier
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Modifier séance */}
+      <Dialog open={showEditModal} onOpenChange={setShowEditModal}>
+        <DialogContent className="max-w-md mx-4">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Edit className="h-5 w-5 text-primary" />
+              Modifier la séance
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label>Date</Label>
+                <Input 
+                  type="date"
+                  value={formData.date}
+                  onChange={(e) => setFormData({...formData, date: e.target.value})}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Heure</Label>
+                <Input 
+                  type="time"
+                  value={formData.heure}
+                  onChange={(e) => setFormData({...formData, heure: e.target.value})}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Lieu</Label>
+              <Input 
+                placeholder="Adresse du lieu de réunion"
+                value={formData.lieu}
+                onChange={(e) => setFormData({...formData, lieu: e.target.value})}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Président de séance</Label>
+              <MemberSearchSelect
+                members={members}
+                value={formData.presidentSeance}
+                onValueChange={(v) => setFormData({...formData, presidentSeance: v})}
+                placeholder="Sélectionner le président"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Secrétaire de séance</Label>
+              <MemberSearchSelect
+                members={members}
+                value={formData.secretaireSeance}
+                onValueChange={(v) => setFormData({...formData, secretaireSeance: v})}
+                placeholder="Sélectionner le secrétaire"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Ordre du jour (un point par ligne)</Label>
+              <Textarea 
+                placeholder="Lecture du compte-rendu&#10;Tontine de présence&#10;Tontine hebdomadaire&#10;..."
+                value={formData.ordreJour}
+                onChange={(e) => setFormData({...formData, ordreJour: e.target.value})}
+                rows={5}
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setShowEditModal(false)}>
+              Annuler
+            </Button>
+            <Button 
+              onClick={handleSaveEdit}
+              disabled={!formData.date || !formData.lieu}
+            >
+              Enregistrer
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

@@ -58,7 +58,7 @@ export const members: Member[] = [
     firstName: 'Angèle',
     lastName: 'Njoya',
     phone: '+237 693 456 789',
-    role: 'tresorier-adjoint',
+    role: 'tresorier',
     dateAdhesion: '2018-03-10',
     positionTontineHebdo: 4,
     isActive: true,
@@ -513,6 +513,65 @@ export const tontinePayments: TontinePayment[] = [
   { id: 'tp5', tontineId: 't1', memberId: '5', montant: 18000, semaine: 8, date: '2026-02-01', isPaid: false },
 ];
 
+// Transactions récentes pour la page d'accueil
+export interface RecentTransaction {
+  id: string;
+  memberId: string;
+  type: string;
+  category: string;
+  montant: number;
+  date: string;
+  description?: string;
+}
+
+export const recentTransactions: RecentTransaction[] = [
+  {
+    id: 'rt1',
+    memberId: '1',
+    type: 'cotisation',
+    category: 'Tontine Hebdo',
+    montant: 10000,
+    date: '2026-01-26',
+    description: 'Tontine hebdomadaire - Semaine 4',
+  },
+  {
+    id: 'rt2',
+    memberId: '2',
+    type: 'cotisation',
+    category: 'Tontine Hebdo',
+    montant: 10000,
+    date: '2026-01-26',
+    description: 'Tontine hebdomadaire - Semaine 4',
+  },
+  {
+    id: 'rt3',
+    memberId: '3',
+    type: 'depot',
+    category: 'Banque Scolaire',
+    montant: 5000,
+    date: '2026-01-26',
+    description: 'Dépôt banque scolaire',
+  },
+  {
+    id: 'rt4',
+    memberId: '7',
+    type: 'beneficiaire',
+    category: 'Tontine Hebdo',
+    montant: -250000,
+    date: '2026-01-26',
+    description: 'Bénéficiaire tontine hebdo - Semaine 4',
+  },
+  {
+    id: 'rt5',
+    memberId: '4',
+    type: 'cotisation',
+    category: 'Tontine Présence',
+    montant: 2000,
+    date: '2026-01-26',
+    description: 'Tontine de présence',
+  },
+];
+
 // Comptes de caisse
 export const caisseAccounts: CaisseAccount[] = [
   {
@@ -548,10 +607,12 @@ export const getRoleLabel = (role: Member['role']): string => {
     'president': 'Président',
     'vice-president': 'Vice-Président',
     'tresorier': 'Trésorier',
-    'tresorier-adjoint': 'Trésorier Adjoint',
     'secretaire': 'Secrétaire',
     'secretaire-adjoint': 'Secrétaire Adjoint',
     'commissaire': 'Commissaire',
+    'commissaire-adjoint': 'Commissaire Adjoint',
+    'senseur': 'Senseur',
+    'vice-senseur': 'Vice-Senseur',
     'membre': 'Membre',
   };
   return labels[role];
