@@ -260,6 +260,8 @@ export type Database = {
           role: Database["public"]["Enums"]["member_role"]
           solde_annuelle: number
           solde_scolaire: number
+          solde_secours: number
+          total_sanctions: number
           updated_at: string
         }
         Insert: {
@@ -277,6 +279,8 @@ export type Database = {
           role?: Database["public"]["Enums"]["member_role"]
           solde_annuelle?: number
           solde_scolaire?: number
+          solde_secours?: number
+          total_sanctions?: number
           updated_at?: string
         }
         Update: {
@@ -294,6 +298,8 @@ export type Database = {
           role?: Database["public"]["Enums"]["member_role"]
           solde_annuelle?: number
           solde_scolaire?: number
+          solde_secours?: number
+          total_sanctions?: number
           updated_at?: string
         }
         Relationships: []
@@ -428,6 +434,7 @@ export type Database = {
           lieu: string
           ordre_jour: string[]
           president_seance_id: string | null
+          pv_content: string | null
           secretaire_seance_id: string | null
           status: Database["public"]["Enums"]["seance_status"]
           updated_at: string
@@ -440,6 +447,7 @@ export type Database = {
           lieu: string
           ordre_jour?: string[]
           president_seance_id?: string | null
+          pv_content?: string | null
           secretaire_seance_id?: string | null
           status?: Database["public"]["Enums"]["seance_status"]
           updated_at?: string
@@ -452,6 +460,7 @@ export type Database = {
           lieu?: string
           ordre_jour?: string[]
           president_seance_id?: string | null
+          pv_content?: string | null
           secretaire_seance_id?: string | null
           status?: Database["public"]["Enums"]["seance_status"]
           updated_at?: string

@@ -11,12 +11,13 @@ import {
 } from '@/components/ui/dialog';
 import { MemberAvatar } from '@/components/MemberAvatar';
 import { useAuth } from '@/contexts/AuthContext';
+import { useMemberBankTransactions } from '@/hooks/useTransactions';
+import { useMemberLoans } from '@/hooks/useLoans';
 import { 
   getRoleLabel, 
   formatCurrency, 
   formatDate,
-  formatDateShort,
-  bankTransactions
+  formatDateShort
 } from '@/data/mockData';
 import { 
   User, 
@@ -28,13 +29,19 @@ import {
   Info,
   ArrowDownLeft,
   ArrowUpRight,
-  Settings
+  Settings,
+  Heart,
+  AlertTriangle,
+  CreditCard
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const ProfilPage = () => {
   const { currentMember, logout, isAdmin, loginType } = useAuth();
   const [showAboutModal, setShowAboutModal] = useState(false);
+  
+  const { data: myTransactions = [] } = useMemberBankTransactions(currentMember?.id || '');
+  const { data: myLoans = [] } = useMemberLoans(currentMember?.id || '');
 
   if (!currentMember) {
     return (
@@ -44,10 +51,8 @@ const ProfilPage = () => {
     );
   }
 
-  // Transactions personnelles
-  const myTransactions = bankTransactions
-    .filter(t => t.memberId === currentMember.id)
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  const activeLoans = myLoans.filter(l => !l.isRembourse);
+  const recentTransactions = myTransactions.slice(0, 10);
 
   const handleLogout = () => {
     logout();
@@ -125,7 +130,7 @@ const ProfilPage = () => {
           </CardContent>
         </Card>
 
-        {/* Soldes */}
+        {/* Soldes bancaires */}
         <div className="grid grid-cols-2 gap-3">
           <Card className="bg-primary/5 border-primary/20">
             <CardContent className="p-4">
@@ -145,6 +150,74 @@ const ProfilPage = () => {
           </Card>
         </div>
 
+        {/* Caisses */}
+        <div className="grid grid-cols-2 gap-3">
+          <Card className="bg-primary/10 border-primary/20">
+            <CardContent className="p-4">
+              <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
+                <Heart className="h-3 w-3" />
+                Caisse Secours
+              </p>
+              <p className="text-lg font-bold text-primary">
+                {formatCurrency(currentMember.soldeSecours)}
+              </p>
+            </CardContent>
+          </Card>
+          <Card className="bg-accent/10 border-accent/20">
+            <CardContent className="p-4">
+              <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
+                <AlertTriangle className="h-3 w-3" />
+                Total Sanctions
+              </p>
+              <p className="text-lg font-bold text-accent">
+                {formatCurrency(currentMember.totalSanctions)}
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Emprunts en cours */}
+        {activeLoans.length > 0 && (
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2">
+                <CreditCard className="h-4 w-4 text-accent" />
+                Emprunts en cours
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                {activeLoans.map(loan => (
+                  <div key={loan.id} className="bg-accent/10 rounded-lg p-3">
+                    <div className="flex justify-between items-start">
+                      <div>
+                        <p className="text-sm font-medium">
+                          Emprunt {loan.bankType === 'scolaire' ? 'Scolaire' : 'Annuel'}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Emprunté le {formatDateShort(loan.dateEmprunt)}
+                        </p>
+                        <p className="text-xs text-accent font-medium mt-1">
+                          Remboursement le {formatDateShort(loan.dateRemboursement)}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-xs text-muted-foreground">À rembourser</p>
+                        <p className="text-lg font-bold text-accent">
+                          {formatCurrency(loan.montantARembourser)}
+                        </p>
+                        <p className="text-[10px] text-muted-foreground">
+                          (Emprunté: {formatCurrency(loan.montantEmprunte)} + {loan.tauxInteret}%)
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {/* Historique transactions */}
         <Card>
           <CardHeader className="pb-2">
@@ -154,9 +227,9 @@ const ProfilPage = () => {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {myTransactions.length > 0 ? (
+            {recentTransactions.length > 0 ? (
               <div className="space-y-2">
-                {myTransactions.map(transaction => (
+                {recentTransactions.map(transaction => (
                   <div 
                     key={transaction.id}
                     className="flex items-center justify-between py-2 border-b last:border-0"
@@ -178,6 +251,7 @@ const ProfilPage = () => {
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {formatDateShort(transaction.date)}
+                          {transaction.description && ` • ${transaction.description}`}
                         </p>
                       </div>
                     </div>

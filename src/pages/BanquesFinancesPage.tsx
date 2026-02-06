@@ -12,24 +12,25 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { 
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select';
 import { SectionHeader } from '@/components/SectionHeader';
 import { TransactionRow } from '@/components/TransactionRow';
-import { 
-  bankAccounts, 
-  bankTransactions, 
-  caisseAccounts,
-  caisseTransactions,
-  formatCurrency 
-} from '@/data/mockData';
+import { MemberSearchSelect } from '@/components/MemberSearchSelect';
+import { MemberAvatar } from '@/components/MemberAvatar';
 import { useAuth } from '@/contexts/AuthContext';
-import { BankType, CaisseType } from '@/types';
+import { 
+  useBankTransactions, 
+  useBankAccounts, 
+  useAddBankTransaction,
+  useUpdateBankTransaction,
+  useDeleteBankTransaction,
+  useCaisseTransactions,
+  useCaisseAccounts,
+  useAddCaisseTransaction 
+} from '@/hooks/useTransactions';
+import { useLoans, useAddLoan, useRepayLoan } from '@/hooks/useLoans';
+import { useMembers } from '@/hooks/useMembers';
+import { BankType, CaisseType, BankTransaction, Loan } from '@/types';
+import { formatCurrency, formatDateShort, getMemberById } from '@/data/mockData';
 import { 
   Landmark, 
   GraduationCap, 
@@ -42,45 +43,172 @@ import {
   Wallet,
   Heart,
   AlertTriangle,
-  ShoppingCart
+  Edit,
+  Trash2,
+  CreditCard,
+  CheckCircle2
 } from 'lucide-react';
 
 type TabType = 'scolaire' | 'annuelle' | 'caisses';
 
 const BanquesFinancesPage = () => {
-  const { members } = useAuth();
+  const { isAdmin } = useAuth();
+  const { data: members = [] } = useMembers();
+  const { data: bankAccounts = [] } = useBankAccounts();
+  const { data: allBankTransactions = [] } = useBankTransactions();
+  const { data: caisseAccounts = [] } = useCaisseAccounts();
+  const { data: allCaisseTransactions = [] } = useCaisseTransactions();
+  const { data: loans = [] } = useLoans();
+  
+  const addBankTransaction = useAddBankTransaction();
+  const updateBankTransaction = useUpdateBankTransaction();
+  const deleteBankTransaction = useDeleteBankTransaction();
+  const addCaisseTransaction = useAddCaisseTransaction();
+  const addLoan = useAddLoan();
+  const repayLoan = useRepayLoan();
+
   const [activeTab, setActiveTab] = useState<TabType>('scolaire');
   const [activeCaisse, setActiveCaisse] = useState<CaisseType>('secours');
   const [showTransactionModal, setShowTransactionModal] = useState(false);
-  const [transactionType, setTransactionType] = useState<'depot' | 'retrait' | 'achat'>('depot');
+  const [showLoanModal, setShowLoanModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [selectedTransaction, setSelectedTransaction] = useState<BankTransaction | null>(null);
+  const [transactionType, setTransactionType] = useState<'depot' | 'retrait'>('depot');
+  
+  // Form states
+  const [formMemberId, setFormMemberId] = useState('');
+  const [formMontant, setFormMontant] = useState('');
+  const [formDescription, setFormDescription] = useState('');
+  
+  // Loan form states
+  const [loanMemberId, setLoanMemberId] = useState('');
+  const [loanMontant, setLoanMontant] = useState('');
+  const [loanTaux, setLoanTaux] = useState('5');
+  const [loanDateRemboursement, setLoanDateRemboursement] = useState('');
 
   const currentBankAccount = bankAccounts.find(a => a.type === activeTab);
-  const currentBankTransactions = bankTransactions
+  const currentBankTransactions = allBankTransactions
     .filter(t => t.bankType === activeTab)
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  
+  const currentLoans = loans.filter(l => l.bankType === activeTab);
+  const activeLoans = currentLoans.filter(l => !l.isRembourse);
 
   const currentCaisseAccount = caisseAccounts.find(a => a.type === activeCaisse);
-  const currentCaisseTransactions = caisseTransactions
+  const currentCaisseTransactions = allCaisseTransactions
     .filter(t => t.caisseType === activeCaisse)
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
-  const calculateStats = (transactions: typeof bankTransactions) => {
+  const calculateStats = (transactions: BankTransaction[]) => {
     const deposits = transactions.filter(t => t.type === 'depot').reduce((acc, t) => acc + t.montant, 0);
     const withdrawals = transactions.filter(t => t.type === 'retrait').reduce((acc, t) => acc + t.montant, 0);
-    const purchases = transactions.filter(t => t.type === 'achat').reduce((acc, t) => acc + t.montant, 0);
-    return { deposits, withdrawals, purchases };
+    return { deposits, withdrawals };
   };
 
-  const bankStats = calculateStats(currentBankTransactions);
+  const handleSaveTransaction = async () => {
+    if (!formMemberId || !formMontant) return;
+    
+    if (activeTab === 'caisses') {
+      await addCaisseTransaction.mutateAsync({
+        memberId: formMemberId,
+        type: transactionType === 'depot' ? 'entree' : 'sortie',
+        montant: Number(formMontant),
+        caisseType: activeCaisse,
+        date: new Date().toISOString().split('T')[0],
+        description: formDescription || undefined,
+      });
+    } else {
+      await addBankTransaction.mutateAsync({
+        memberId: formMemberId,
+        type: transactionType,
+        montant: Number(formMontant),
+        bankType: activeTab as BankType,
+        date: new Date().toISOString().split('T')[0],
+        description: formDescription || undefined,
+      });
+    }
+    
+    resetForm();
+    setShowTransactionModal(false);
+  };
+
+  const handleSaveLoan = async () => {
+    if (!loanMemberId || !loanMontant || !loanDateRemboursement) return;
+    
+    const montant = Number(loanMontant);
+    const taux = Number(loanTaux);
+    const montantARembourser = montant + (montant * taux / 100);
+    
+    await addLoan.mutateAsync({
+      memberId: loanMemberId,
+      bankType: activeTab as BankType,
+      montantEmprunte: montant,
+      tauxInteret: taux,
+      montantARembourser,
+      dateEmprunt: new Date().toISOString().split('T')[0],
+      dateRemboursement: loanDateRemboursement,
+      isRembourse: false,
+    });
+    
+    resetLoanForm();
+    setShowLoanModal(false);
+  };
+
+  const handleEditTransaction = (transaction: BankTransaction) => {
+    setSelectedTransaction(transaction);
+    setFormMemberId(transaction.memberId);
+    setFormMontant(transaction.montant.toString());
+    setFormDescription(transaction.description || '');
+    setTransactionType(transaction.type as 'depot' | 'retrait');
+    setShowEditModal(true);
+  };
+
+  const handleUpdateTransaction = async () => {
+    if (!selectedTransaction) return;
+    
+    await updateBankTransaction.mutateAsync({
+      id: selectedTransaction.id,
+      updates: {
+        memberId: formMemberId,
+        montant: Number(formMontant),
+        description: formDescription || undefined,
+        type: transactionType,
+      }
+    });
+    
+    resetForm();
+    setShowEditModal(false);
+    setSelectedTransaction(null);
+  };
+
+  const handleDeleteTransaction = async (id: string) => {
+    if (confirm('Êtes-vous sûr de vouloir supprimer cette transaction ?')) {
+      await deleteBankTransaction.mutateAsync(id);
+    }
+  };
+
+  const resetForm = () => {
+    setFormMemberId('');
+    setFormMontant('');
+    setFormDescription('');
+    setTransactionType('depot');
+  };
+
+  const resetLoanForm = () => {
+    setLoanMemberId('');
+    setLoanMontant('');
+    setLoanTaux('5');
+    setLoanDateRemboursement('');
+  };
 
   const renderBankContent = (type: BankType) => {
     const account = bankAccounts.find(a => a.type === type);
-    const transactions = bankTransactions
+    const transactions = allBankTransactions
       .filter(t => t.bankType === type)
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     const stats = calculateStats(transactions);
-
-    if (!account) return null;
+    const typeLoans = loans.filter(l => l.bankType === type);
+    const typeActiveLoans = typeLoans.filter(l => !l.isRembourse);
 
     return (
       <div className="space-y-4">
@@ -93,7 +221,7 @@ const BanquesFinancesPage = () => {
                   Solde total - Banque {type === 'scolaire' ? 'Scolaire' : 'Annuelle'}
                 </p>
                 <p className="text-2xl font-bold mt-1">
-                  {formatCurrency(account.soldeTotal)}
+                  {formatCurrency(account?.soldeTotal || 0)}
                 </p>
               </div>
               <div className="h-12 w-12 rounded-full bg-primary-foreground/20 flex items-center justify-center">
@@ -107,14 +235,14 @@ const BanquesFinancesPage = () => {
             <div className="flex items-center gap-2 mt-3">
               <Badge className="bg-primary-foreground/20 text-primary-foreground border-0">
                 <Percent className="h-3 w-3 mr-1" />
-                {account.tauxInteret}% d'intérêt
+                {account?.tauxInteret || 0}% d'intérêt
               </Badge>
             </div>
           </CardContent>
         </Card>
 
         {/* Stats */}
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           <Card>
             <CardContent className="p-3">
               <div className="flex items-center gap-1 mb-1">
@@ -123,17 +251,6 @@ const BanquesFinancesPage = () => {
               </div>
               <p className="text-sm font-bold text-primary">
                 {formatCurrency(stats.deposits)}
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-3">
-              <div className="flex items-center gap-1 mb-1">
-                <ShoppingCart className="h-3 w-3 text-secondary-foreground" />
-                <span className="text-[10px] text-muted-foreground">Achats</span>
-              </div>
-              <p className="text-sm font-bold">
-                {formatCurrency(stats.purchases)}
               </p>
             </CardContent>
           </Card>
@@ -150,6 +267,51 @@ const BanquesFinancesPage = () => {
           </Card>
         </div>
 
+        {/* Emprunts actifs */}
+        {typeActiveLoans.length > 0 && (
+          <section>
+            <SectionHeader title="Emprunts en cours" icon={CreditCard} />
+            <Card>
+              <CardContent className="p-3">
+                {typeActiveLoans.map(loan => {
+                  const member = members.find(m => m.id === loan.memberId);
+                  return (
+                    <div key={loan.id} className="flex items-center justify-between py-2 border-b last:border-0">
+                      <div className="flex items-center gap-2">
+                        {member && <MemberAvatar member={member} size="sm" />}
+                        <div>
+                          <p className="text-sm font-medium">
+                            {member?.firstName} {member?.lastName}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            Remb. le {formatDateShort(loan.dateRemboursement)}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-sm font-bold text-accent">
+                          {formatCurrency(loan.montantARembourser)}
+                        </p>
+                        {isAdmin && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 text-xs text-primary"
+                            onClick={() => repayLoan.mutate(loan.id)}
+                          >
+                            <CheckCircle2 className="h-3 w-3 mr-1" />
+                            Rembourser
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </CardContent>
+            </Card>
+          </section>
+        )}
+
         {/* Conditions */}
         <Card>
           <CardHeader className="pb-2">
@@ -160,7 +322,7 @@ const BanquesFinancesPage = () => {
           </CardHeader>
           <CardContent className="pt-0">
             <p className="text-sm text-muted-foreground">
-              {account.conditionsRetrait}
+              {account?.conditionsRetrait}
             </p>
           </CardContent>
         </Card>
@@ -171,24 +333,74 @@ const BanquesFinancesPage = () => {
             title="Transactions récentes" 
             icon={Landmark}
             action={
-              <Button 
-                size="sm" 
-                onClick={() => setShowTransactionModal(true)}
-              >
-                <Plus className="h-4 w-4 mr-1" />
-                Nouvelle
-              </Button>
+              isAdmin && (
+                <div className="flex gap-2">
+                  <Button 
+                    size="sm" 
+                    variant="outline"
+                    onClick={() => setShowLoanModal(true)}
+                  >
+                    <CreditCard className="h-4 w-4 mr-1" />
+                    Emprunt
+                  </Button>
+                  <Button 
+                    size="sm" 
+                    onClick={() => setShowTransactionModal(true)}
+                  >
+                    <Plus className="h-4 w-4 mr-1" />
+                    Nouvelle
+                  </Button>
+                </div>
+              )
             }
           />
           <Card>
             <CardContent className="p-3">
               {transactions.length > 0 ? (
-                transactions.map(transaction => (
-                  <TransactionRow 
-                    key={transaction.id} 
-                    transaction={transaction} 
-                  />
-                ))
+                transactions.map(transaction => {
+                  const member = members.find(m => m.id === transaction.memberId);
+                  return (
+                    <div key={transaction.id} className="flex items-center justify-between py-2 border-b last:border-0">
+                      <div className="flex items-center gap-2">
+                        {member && <MemberAvatar member={member} size="sm" />}
+                        <div>
+                          <p className="text-sm font-medium">
+                            {member?.firstName} {member?.lastName}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {formatDateShort(transaction.date)}
+                            {transaction.description && ` • ${transaction.description}`}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <p className={`text-sm font-semibold ${transaction.type === 'depot' ? 'text-primary' : 'text-accent'}`}>
+                          {transaction.type === 'depot' ? '+' : '-'}{formatCurrency(transaction.montant)}
+                        </p>
+                        {isAdmin && (
+                          <div className="flex gap-1">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-6 w-6 p-0"
+                              onClick={() => handleEditTransaction(transaction)}
+                            >
+                              <Edit className="h-3 w-3" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-6 w-6 p-0 text-destructive"
+                              onClick={() => handleDeleteTransaction(transaction.id)}
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
               ) : (
                 <p className="text-center text-muted-foreground py-6">
                   Aucune transaction
@@ -271,46 +483,51 @@ const BanquesFinancesPage = () => {
               title="Mouvements récents" 
               icon={Wallet}
               action={
-                <Button 
-                  size="sm" 
-                  onClick={() => setShowTransactionModal(true)}
-                >
-                  <Plus className="h-4 w-4 mr-1" />
-                  Nouvelle
-                </Button>
+                isAdmin && (
+                  <Button 
+                    size="sm" 
+                    onClick={() => setShowTransactionModal(true)}
+                  >
+                    <Plus className="h-4 w-4 mr-1" />
+                    Nouvelle
+                  </Button>
+                )
               }
             />
             <Card>
               <CardContent className="p-3">
                 {currentCaisseTransactions.length > 0 ? (
-                  currentCaisseTransactions.map(transaction => (
-                    <div 
-                      key={transaction.id}
-                      className="flex items-center justify-between py-2 border-b last:border-0"
-                    >
-                      <div className="flex items-center gap-2">
-                        <div className={`p-1.5 rounded-full ${transaction.type === 'entree' ? 'bg-primary/10' : 'bg-accent/10'}`}>
-                          {transaction.type === 'entree' ? (
-                            <ArrowDownLeft className="h-3.5 w-3.5 text-primary" />
-                          ) : (
-                            <ArrowUpRight className="h-3.5 w-3.5 text-accent" />
-                          )}
+                  currentCaisseTransactions.map(transaction => {
+                    const member = members.find(m => m.id === transaction.memberId);
+                    return (
+                      <div 
+                        key={transaction.id}
+                        className="flex items-center justify-between py-2 border-b last:border-0"
+                      >
+                        <div className="flex items-center gap-2">
+                          <div className={`p-1.5 rounded-full ${transaction.type === 'entree' ? 'bg-primary/10' : 'bg-accent/10'}`}>
+                            {transaction.type === 'entree' ? (
+                              <ArrowDownLeft className="h-3.5 w-3.5 text-primary" />
+                            ) : (
+                              <ArrowUpRight className="h-3.5 w-3.5 text-accent" />
+                            )}
+                          </div>
+                          <div>
+                            <p className="text-sm font-medium">
+                              {member ? `${member.firstName} ${member.lastName}` : transaction.description || (transaction.type === 'entree' ? 'Entrée' : 'Sortie')}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {formatDateShort(transaction.date)}
+                            </p>
+                          </div>
                         </div>
-                        <div>
-                          <p className="text-sm font-medium">
-                            {transaction.description || (transaction.type === 'entree' ? 'Entrée' : 'Sortie')}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {new Date(transaction.date).toLocaleDateString('fr-FR')}
-                          </p>
-                        </div>
+                        <p className={`text-sm font-semibold ${transaction.type === 'entree' ? 'text-primary' : 'text-accent'}`}>
+                          {transaction.type === 'entree' ? '+' : '-'}
+                          {formatCurrency(transaction.montant)}
+                        </p>
                       </div>
-                      <p className={`text-sm font-semibold ${transaction.type === 'entree' ? 'text-primary' : 'text-accent'}`}>
-                        {transaction.type === 'entree' ? '+' : '-'}
-                        {formatCurrency(transaction.montant)}
-                      </p>
-                    </div>
-                  ))
+                    );
+                  })
                 ) : (
                   <p className="text-center text-muted-foreground py-6">
                     Aucun mouvement
@@ -330,7 +547,7 @@ const BanquesFinancesPage = () => {
       <div className="bg-primary px-4 pt-6 pb-4">
         <h1 className="text-xl font-bold text-primary-foreground mb-2">Banques et Finances</h1>
         <p className="text-sm text-primary-foreground/80">
-          Épargnes, achats et caisses
+          Épargnes, emprunts et caisses
         </p>
       </div>
 
@@ -373,7 +590,153 @@ const BanquesFinancesPage = () => {
           </DialogHeader>
           
           <div className="space-y-4">
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                variant={transactionType === 'depot' ? 'default' : 'outline'}
+                onClick={() => setTransactionType('depot')}
+                className="flex flex-col items-center gap-1 h-auto py-2"
+                size="sm"
+              >
+                <ArrowDownLeft className="h-4 w-4" />
+                <span className="text-xs">{activeTab === 'caisses' ? 'Entrée' : 'Épargne'}</span>
+              </Button>
+              <Button
+                variant={transactionType === 'retrait' ? 'destructive' : 'outline'}
+                onClick={() => setTransactionType('retrait')}
+                className="flex flex-col items-center gap-1 h-auto py-2"
+                size="sm"
+              >
+                <ArrowUpRight className="h-4 w-4" />
+                <span className="text-xs">{activeTab === 'caisses' ? 'Sortie' : 'Retrait'}</span>
+              </Button>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Membre</Label>
+              <MemberSearchSelect
+                members={members}
+                value={formMemberId}
+                onValueChange={setFormMemberId}
+                placeholder="Sélectionner un membre"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Montant (FCFA)</Label>
+              <Input 
+                type="number" 
+                placeholder="Ex: 50000"
+                value={formMontant}
+                onChange={(e) => setFormMontant(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Description (optionnel)</Label>
+              <Input 
+                placeholder="Ex: Épargne mensuelle"
+                value={formDescription}
+                onChange={(e) => setFormDescription(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => { setShowTransactionModal(false); resetForm(); }}>
+              Annuler
+            </Button>
+            <Button onClick={handleSaveTransaction} disabled={!formMemberId || !formMontant}>
+              Enregistrer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal emprunt */}
+      <Dialog open={showLoanModal} onOpenChange={setShowLoanModal}>
+        <DialogContent className="max-w-md mx-4">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <CreditCard className="h-5 w-5 text-primary" />
+              Nouvel emprunt
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Membre emprunteur</Label>
+              <MemberSearchSelect
+                members={members}
+                value={loanMemberId}
+                onValueChange={setLoanMemberId}
+                placeholder="Sélectionner un membre"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Montant emprunté (FCFA)</Label>
+              <Input 
+                type="number" 
+                placeholder="Ex: 100000"
+                value={loanMontant}
+                onChange={(e) => setLoanMontant(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Taux d'intérêt (%)</Label>
+              <Input 
+                type="number" 
+                placeholder="Ex: 5"
+                value={loanTaux}
+                onChange={(e) => setLoanTaux(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Date de remboursement</Label>
+              <Input 
+                type="date" 
+                value={loanDateRemboursement}
+                onChange={(e) => setLoanDateRemboursement(e.target.value)}
+              />
+            </div>
+
+            {loanMontant && loanTaux && (
+              <Card className="bg-muted">
+                <CardContent className="p-3">
+                  <p className="text-sm text-muted-foreground">Montant à rembourser :</p>
+                  <p className="text-lg font-bold text-primary">
+                    {formatCurrency(Number(loanMontant) + (Number(loanMontant) * Number(loanTaux) / 100))}
+                  </p>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => { setShowLoanModal(false); resetLoanForm(); }}>
+              Annuler
+            </Button>
+            <Button onClick={handleSaveLoan} disabled={!loanMemberId || !loanMontant || !loanDateRemboursement}>
+              Enregistrer l'emprunt
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal modifier transaction */}
+      <Dialog open={showEditModal} onOpenChange={setShowEditModal}>
+        <DialogContent className="max-w-md mx-4">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Edit className="h-5 w-5 text-primary" />
+              Modifier la transaction
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-2">
               <Button
                 variant={transactionType === 'depot' ? 'default' : 'outline'}
                 onClick={() => setTransactionType('depot')}
@@ -382,15 +745,6 @@ const BanquesFinancesPage = () => {
               >
                 <ArrowDownLeft className="h-4 w-4" />
                 <span className="text-xs">Épargne</span>
-              </Button>
-              <Button
-                variant={transactionType === 'achat' ? 'secondary' : 'outline'}
-                onClick={() => setTransactionType('achat')}
-                className="flex flex-col items-center gap-1 h-auto py-2"
-                size="sm"
-              >
-                <ShoppingCart className="h-4 w-4" />
-                <span className="text-xs">Achat</span>
               </Button>
               <Button
                 variant={transactionType === 'retrait' ? 'destructive' : 'outline'}
@@ -405,37 +759,40 @@ const BanquesFinancesPage = () => {
 
             <div className="space-y-2">
               <Label>Membre</Label>
-              <Select>
-                <SelectTrigger>
-                  <SelectValue placeholder="Sélectionner un membre" />
-                </SelectTrigger>
-                <SelectContent>
-                  {members.map(member => (
-                    <SelectItem key={member.id} value={member.id}>
-                      {member.firstName} {member.lastName}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <MemberSearchSelect
+                members={members}
+                value={formMemberId}
+                onValueChange={setFormMemberId}
+                placeholder="Sélectionner un membre"
+              />
             </div>
 
             <div className="space-y-2">
               <Label>Montant (FCFA)</Label>
-              <Input type="number" placeholder="Ex: 50000" />
+              <Input 
+                type="number" 
+                placeholder="Ex: 50000"
+                value={formMontant}
+                onChange={(e) => setFormMontant(e.target.value)}
+              />
             </div>
 
             <div className="space-y-2">
               <Label>Description (optionnel)</Label>
-              <Input placeholder="Ex: Épargne mensuelle" />
+              <Input 
+                placeholder="Ex: Épargne mensuelle"
+                value={formDescription}
+                onChange={(e) => setFormDescription(e.target.value)}
+              />
             </div>
           </div>
 
           <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setShowTransactionModal(false)}>
+            <Button variant="outline" onClick={() => { setShowEditModal(false); resetForm(); setSelectedTransaction(null); }}>
               Annuler
             </Button>
-            <Button onClick={() => setShowTransactionModal(false)}>
-              Enregistrer
+            <Button onClick={handleUpdateTransaction} disabled={!formMemberId || !formMontant}>
+              Mettre à jour
             </Button>
           </DialogFooter>
         </DialogContent>

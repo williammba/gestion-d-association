@@ -26,6 +26,8 @@ export interface Member {
   pin: string; // Code PIN pour connexion
   soldeScolaire: number;
   soldeAnnuelle: number;
+  soldeSecours: number; // Caisse de secours individuelle
+  totalSanctions: number; // Total des sanctions
 }
 
 export type TontineType = 'hebdomadaire' | 'presence';
@@ -46,10 +48,12 @@ export interface Tontine {
 export type BankType = 'scolaire' | 'annuelle';
 export type CaisseType = 'secours' | 'sanctions';
 
+export type TransactionType = 'depot' | 'retrait' | 'achat' | 'emprunt' | 'remboursement';
+
 export interface BankTransaction {
   id: string;
   memberId: string;
-  type: 'depot' | 'retrait' | 'achat';
+  type: TransactionType;
   montant: number;
   bankType: BankType;
   date: string;
@@ -128,6 +132,7 @@ export interface Seance {
   ordreJour: string[];
   status: SeanceStatus;
   presences: SeancePresence[];
+  pvContent?: string; // Procès verbal de la réunion
 }
 
 export type PresenceStatus = 'present' | 'absent' | 'excuse';

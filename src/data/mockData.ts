@@ -25,6 +25,8 @@ export const members: Member[] = [
     pin: '1234',
     soldeScolaire: 150000,
     soldeAnnuelle: 250000,
+    soldeSecours: 50000,
+    totalSanctions: 0,
   },
   {
     id: '2',
@@ -39,6 +41,8 @@ export const members: Member[] = [
     pin: '2345',
     soldeScolaire: 120000,
     soldeAnnuelle: 180000,
+    soldeSecours: 35000,
+    totalSanctions: 0,
   },
   {
     id: '3',
@@ -52,6 +56,8 @@ export const members: Member[] = [
     pin: '3456',
     soldeScolaire: 200000,
     soldeAnnuelle: 300000,
+    soldeSecours: 75000,
+    totalSanctions: 0,
   },
   {
     id: '4',
@@ -65,6 +71,8 @@ export const members: Member[] = [
     pin: '4567',
     soldeScolaire: 80000,
     soldeAnnuelle: 120000,
+    soldeSecours: 20000,
+    totalSanctions: 5000,
   },
   {
     id: '5',
@@ -79,6 +87,8 @@ export const members: Member[] = [
     pin: '5678',
     soldeScolaire: 95000,
     soldeAnnuelle: 145000,
+    soldeSecours: 40000,
+    totalSanctions: 0,
   },
   {
     id: '6',
@@ -92,6 +102,8 @@ export const members: Member[] = [
     pin: '6789',
     soldeScolaire: 70000,
     soldeAnnuelle: 110000,
+    soldeSecours: 25000,
+    totalSanctions: 0,
   },
   {
     id: '7',
@@ -105,6 +117,8 @@ export const members: Member[] = [
     pin: '7890',
     soldeScolaire: 85000,
     soldeAnnuelle: 130000,
+    soldeSecours: 30000,
+    totalSanctions: 0,
   },
   {
     id: '8',
@@ -118,6 +132,8 @@ export const members: Member[] = [
     pin: '8901',
     soldeScolaire: 60000,
     soldeAnnuelle: 100000,
+    soldeSecours: 15000,
+    totalSanctions: 0,
   },
   {
     id: '9',
@@ -131,6 +147,8 @@ export const members: Member[] = [
     pin: '9012',
     soldeScolaire: 45000,
     soldeAnnuelle: 75000,
+    soldeSecours: 10000,
+    totalSanctions: 5000,
   },
   {
     id: '10',
@@ -144,6 +162,8 @@ export const members: Member[] = [
     pin: '1023',
     soldeScolaire: 55000,
     soldeAnnuelle: 90000,
+    soldeSecours: 20000,
+    totalSanctions: 0,
   },
   {
     id: '11',
@@ -157,6 +177,8 @@ export const members: Member[] = [
     pin: '1134',
     soldeScolaire: 40000,
     soldeAnnuelle: 65000,
+    soldeSecours: 8000,
+    totalSanctions: 0,
   },
   {
     id: '12',
@@ -170,6 +192,8 @@ export const members: Member[] = [
     pin: '1245',
     soldeScolaire: 35000,
     soldeAnnuelle: 55000,
+    soldeSecours: 5000,
+    totalSanctions: 0,
   },
   {
     id: '13',
@@ -183,6 +207,8 @@ export const members: Member[] = [
     pin: '1356',
     soldeScolaire: 50000,
     soldeAnnuelle: 80000,
+    soldeSecours: 12000,
+    totalSanctions: 0,
   },
   {
     id: '14',
@@ -196,6 +222,8 @@ export const members: Member[] = [
     pin: '1467',
     soldeScolaire: 42000,
     soldeAnnuelle: 68000,
+    soldeSecours: 9000,
+    totalSanctions: 0,
   },
   {
     id: '15',
@@ -209,6 +237,8 @@ export const members: Member[] = [
     pin: '1578',
     soldeScolaire: 38000,
     soldeAnnuelle: 62000,
+    soldeSecours: 7000,
+    totalSanctions: 0,
   },
   {
     id: '16',
@@ -222,6 +252,8 @@ export const members: Member[] = [
     pin: '1689',
     soldeScolaire: 48000,
     soldeAnnuelle: 72000,
+    soldeSecours: 11000,
+    totalSanctions: 0,
   },
   {
     id: '17',
@@ -235,6 +267,8 @@ export const members: Member[] = [
     pin: '1790',
     soldeScolaire: 32000,
     soldeAnnuelle: 52000,
+    soldeSecours: 4000,
+    totalSanctions: 10000,
   },
   {
     id: '18',
@@ -248,6 +282,8 @@ export const members: Member[] = [
     pin: '1801',
     soldeScolaire: 44000,
     soldeAnnuelle: 70000,
+    soldeSecours: 10000,
+    totalSanctions: 0,
   },
   {
     id: '19',
@@ -261,6 +297,8 @@ export const members: Member[] = [
     pin: '1912',
     soldeScolaire: 36000,
     soldeAnnuelle: 58000,
+    soldeSecours: 6000,
+    totalSanctions: 0,
   },
   {
     id: '20',
@@ -274,6 +312,8 @@ export const members: Member[] = [
     pin: '2023',
     soldeScolaire: 52000,
     soldeAnnuelle: 85000,
+    soldeSecours: 15000,
+    totalSanctions: 0,
   },
   {
     id: '21',
@@ -287,6 +327,8 @@ export const members: Member[] = [
     pin: '2134',
     soldeScolaire: 28000,
     soldeAnnuelle: 45000,
+    soldeSecours: 3000,
+    totalSanctions: 0,
   },
   {
     id: '22',
@@ -300,6 +342,8 @@ export const members: Member[] = [
     pin: '2245',
     soldeScolaire: 58000,
     soldeAnnuelle: 92000,
+    soldeSecours: 18000,
+    totalSanctions: 0,
   },
   {
     id: '23',
@@ -313,6 +357,8 @@ export const members: Member[] = [
     pin: '2356',
     soldeScolaire: 41000,
     soldeAnnuelle: 66000,
+    soldeSecours: 8000,
+    totalSanctions: 0,
   },
   {
     id: '24',
@@ -326,6 +372,8 @@ export const members: Member[] = [
     pin: '2467',
     soldeScolaire: 33000,
     soldeAnnuelle: 54000,
+    soldeSecours: 5000,
+    totalSanctions: 0,
   },
   {
     id: '25',
@@ -339,6 +387,8 @@ export const members: Member[] = [
     pin: '2578',
     soldeScolaire: 47000,
     soldeAnnuelle: 76000,
+    soldeSecours: 12000,
+    totalSanctions: 0,
   },
 ];
 
