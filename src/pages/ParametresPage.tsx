@@ -21,6 +21,7 @@ import {
 import { SectionHeader } from '@/components/SectionHeader';
 import { MemberAvatar } from '@/components/MemberAvatar';
 import { useAuth } from '@/contexts/AuthContext';
+import { useMembers, useAddMember, useUpdateMember, useDeleteMember, useRegeneratePin } from '@/hooks/useMembers';
 import { Member, MemberRole, generatePin } from '@/types';
 import { getRoleLabel } from '@/data/mockData';
 import { 
@@ -34,15 +35,21 @@ import {
   Key,
   Search,
   Edit,
-  X
+  Trash2
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
 
 const ParametresPage = () => {
-  const { members, addMember, regeneratePin, isAdmin, updateMembers } = useAuth();
+  const { isAdmin } = useAuth();
+  const { data: members = [] } = useMembers();
+  const addMemberMutation = useAddMember();
+  const updateMemberMutation = useUpdateMember();
+  const deleteMemberMutation = useDeleteMember();
+  const regeneratePinMutation = useRegeneratePin();
+  
   const [showAddModal, setShowAddModal] = useState(false);
   const [showPinModal, setShowPinModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
   const [newPin, setNewPin] = useState('');
   const [copied, setCopied] = useState(false);
@@ -76,10 +83,9 @@ const ParametresPage = () => {
     m.phone.includes(searchQuery)
   );
 
-  const handleAddMember = () => {
+  const handleAddMember = async () => {
     const pin = generatePin();
-    const newMember: Member = {
-      id: Date.now().toString(),
+    const newMember = {
       firstName: formData.firstName,
       lastName: formData.lastName,
       phone: formData.phone,
@@ -92,9 +98,11 @@ const ParametresPage = () => {
       pin,
       soldeScolaire: 0,
       soldeAnnuelle: 0,
+      soldeSecours: 0,
+      totalSanctions: 0,
     };
     
-    addMember(newMember);
+    await addMemberMutation.mutateAsync(newMember as any);
     setGeneratedPin(pin);
     setFormData({
       firstName: '',
@@ -121,34 +129,38 @@ const ParametresPage = () => {
     setShowEditModal(true);
   };
 
-  const handleSaveEdit = () => {
+  const handleSaveEdit = async () => {
     if (!selectedMember) return;
     
-    const updatedMembers = members.map(m => {
-      if (m.id === selectedMember.id) {
-        return {
-          ...m,
-          firstName: editFormData.firstName,
-          lastName: editFormData.lastName,
-          phone: editFormData.phone,
-          email: editFormData.email || undefined,
-          dateNaissance: editFormData.dateNaissance || undefined,
-          dateAdhesion: editFormData.dateAdhesion,
-          role: editFormData.role,
-        };
+    await updateMemberMutation.mutateAsync({
+      id: selectedMember.id,
+      updates: {
+        firstName: editFormData.firstName,
+        lastName: editFormData.lastName,
+        phone: editFormData.phone,
+        email: editFormData.email || undefined,
+        dateNaissance: editFormData.dateNaissance || undefined,
+        dateAdhesion: editFormData.dateAdhesion,
+        role: editFormData.role,
       }
-      return m;
     });
     
-    updateMembers(updatedMembers);
     setShowEditModal(false);
     setSelectedMember(null);
   };
 
-  const handleRegeneratePin = (member: Member) => {
+  const handleDeleteMember = async () => {
+    if (!selectedMember) return;
+    
+    await deleteMemberMutation.mutateAsync(selectedMember.id);
+    setShowDeleteModal(false);
+    setSelectedMember(null);
+  };
+
+  const handleRegeneratePin = async (member: Member) => {
     setSelectedMember(member);
-    const pin = regeneratePin(member.id);
-    setNewPin(pin);
+    const result = await regeneratePinMutation.mutateAsync(member.id);
+    setNewPin(result.newPin);
     setShowPinModal(true);
   };
 
@@ -233,22 +245,30 @@ const ParametresPage = () => {
                         </p>
                       </div>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex gap-1">
                       <Button 
-                        variant="outline" 
+                        variant="ghost" 
                         size="sm"
+                        className="h-8 w-8 p-0"
                         onClick={() => handleEditMember(member)}
                       >
-                        <Edit className="h-3 w-3 mr-1" />
-                        Modifier
+                        <Edit className="h-4 w-4" />
                       </Button>
                       <Button 
-                        variant="outline" 
+                        variant="ghost" 
                         size="sm"
+                        className="h-8 w-8 p-0"
                         onClick={() => handleRegeneratePin(member)}
                       >
-                        <RefreshCw className="h-3 w-3 mr-1" />
-                        PIN
+                        <RefreshCw className="h-4 w-4" />
+                      </Button>
+                      <Button 
+                        variant="ghost" 
+                        size="sm"
+                        className="h-8 w-8 p-0 text-destructive"
+                        onClick={() => { setSelectedMember(member); setShowDeleteModal(true); }}
+                      >
+                        <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
                   </div>
@@ -546,11 +566,33 @@ const ParametresPage = () => {
             <Button variant="outline" onClick={() => setShowEditModal(false)}>
               Annuler
             </Button>
-            <Button 
-              onClick={handleSaveEdit}
-              disabled={!editFormData.firstName || !editFormData.lastName || !editFormData.phone}
-            >
+            <Button onClick={handleSaveEdit}>
               Enregistrer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Supprimer membre */}
+      <Dialog open={showDeleteModal} onOpenChange={setShowDeleteModal}>
+        <DialogContent className="max-w-sm mx-4">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <Trash2 className="h-5 w-5" />
+              Supprimer le membre
+            </DialogTitle>
+            <DialogDescription>
+              Êtes-vous sûr de vouloir supprimer {selectedMember?.firstName} {selectedMember?.lastName} ?
+              Cette action est irréversible.
+            </DialogDescription>
+          </DialogHeader>
+
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setShowDeleteModal(false)}>
+              Annuler
+            </Button>
+            <Button variant="destructive" onClick={handleDeleteMember}>
+              Supprimer
             </Button>
           </DialogFooter>
         </DialogContent>
