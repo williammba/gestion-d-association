@@ -22,6 +22,7 @@ import { SectionHeader } from '@/components/SectionHeader';
 import { MemberAvatar } from '@/components/MemberAvatar';
 import { useAuth } from '@/contexts/AuthContext';
 import { useMembers, useAddMember, useUpdateMember, useDeleteMember, useRegeneratePin } from '@/hooks/useMembers';
+import { useAppSetting, useUpdateAppSetting } from '@/hooks/useAppSettings';
 import { Member, MemberRole, generatePin } from '@/types';
 import { getRoleLabel } from '@/data/mockData';
 import { 
@@ -35,8 +36,11 @@ import {
   Key,
   Search,
   Edit,
-  Trash2
+  Trash2,
+  Lock,
+  Save
 } from 'lucide-react';
+import { toast } from 'sonner';
 
 const ParametresPage = () => {
   const { isAdmin } = useAuth();
@@ -45,6 +49,15 @@ const ParametresPage = () => {
   const updateMemberMutation = useUpdateMember();
   const deleteMemberMutation = useDeleteMember();
   const regeneratePinMutation = useRegeneratePin();
+  
+  // Admin PIN
+  const { data: currentAdminPin } = useAppSetting('admin_pin');
+  const updateSettingMutation = useUpdateAppSetting();
+  const [showPinChangeModal, setShowPinChangeModal] = useState(false);
+  const [oldPin, setOldPin] = useState('');
+  const [newAdminPin, setNewAdminPin] = useState('');
+  const [confirmPin, setConfirmPin] = useState('');
+  const [pinError, setPinError] = useState('');
   
   const [showAddModal, setShowAddModal] = useState(false);
   const [showPinModal, setShowPinModal] = useState(false);
@@ -164,6 +177,32 @@ const ParametresPage = () => {
     setShowPinModal(true);
   };
 
+  const handleChangeAdminPin = async () => {
+    setPinError('');
+    
+    if (oldPin !== (currentAdminPin || '1234')) {
+      setPinError('L\'ancien PIN est incorrect');
+      return;
+    }
+    
+    if (newAdminPin.length !== 4 || !/^\d{4}$/.test(newAdminPin)) {
+      setPinError('Le nouveau PIN doit contenir exactement 4 chiffres');
+      return;
+    }
+    
+    if (newAdminPin !== confirmPin) {
+      setPinError('Les PINs ne correspondent pas');
+      return;
+    }
+    
+    await updateSettingMutation.mutateAsync({ key: 'admin_pin', value: newAdminPin });
+    toast.success('PIN administrateur modifié avec succès');
+    setShowPinChangeModal(false);
+    setOldPin('');
+    setNewAdminPin('');
+    setConfirmPin('');
+  };
+
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
     setCopied(true);
@@ -201,6 +240,34 @@ const ParametresPage = () => {
       </div>
 
       <div className="px-4 py-4 space-y-6">
+        {/* Section PIN Admin */}
+        <section>
+          <SectionHeader 
+            title="Sécurité" 
+            icon={Lock}
+          />
+          <Card>
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="font-medium text-sm">Code PIN Administrateur</p>
+                  <p className="text-xs text-muted-foreground">
+                    PIN de connexion avec l'identifiant AJBA
+                  </p>
+                </div>
+                <Button 
+                  size="sm" 
+                  variant="outline"
+                  onClick={() => setShowPinChangeModal(true)}
+                >
+                  <Key className="h-4 w-4 mr-1" />
+                  Modifier
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </section>
+
         {/* Section Gestion des membres */}
         <section>
           <SectionHeader 
@@ -278,6 +345,70 @@ const ParametresPage = () => {
           </Card>
         </section>
       </div>
+
+      {/* Modal Modifier PIN Admin */}
+      <Dialog open={showPinChangeModal} onOpenChange={setShowPinChangeModal}>
+        <DialogContent className="max-w-sm mx-4">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Key className="h-5 w-5 text-primary" />
+              Modifier le PIN Admin
+            </DialogTitle>
+            <DialogDescription>
+              Changez le code PIN de connexion administrateur (AJBA)
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Ancien PIN</Label>
+              <Input 
+                type="password"
+                maxLength={4}
+                placeholder="••••"
+                value={oldPin}
+                onChange={(e) => { setOldPin(e.target.value); setPinError(''); }}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Nouveau PIN</Label>
+              <Input 
+                type="password"
+                maxLength={4}
+                placeholder="••••"
+                value={newAdminPin}
+                onChange={(e) => { setNewAdminPin(e.target.value); setPinError(''); }}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Confirmer le nouveau PIN</Label>
+              <Input 
+                type="password"
+                maxLength={4}
+                placeholder="••••"
+                value={confirmPin}
+                onChange={(e) => { setConfirmPin(e.target.value); setPinError(''); }}
+              />
+            </div>
+            {pinError && (
+              <p className="text-xs text-destructive">{pinError}</p>
+            )}
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setShowPinChangeModal(false)}>
+              Annuler
+            </Button>
+            <Button 
+              onClick={handleChangeAdminPin}
+              disabled={!oldPin || !newAdminPin || !confirmPin}
+            >
+              <Save className="h-4 w-4 mr-1" />
+              Enregistrer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Modal Ajouter membre */}
       <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
