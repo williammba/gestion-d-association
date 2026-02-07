@@ -10,6 +10,7 @@ import { Lock, Phone, User, Shield } from 'lucide-react';
 const LoginPage = () => {
   const { login } = useAuth();
   const [activeTab, setActiveTab] = useState<'admin' | 'member'>('admin');
+  const [isLoading, setIsLoading] = useState(false);
   
   // Admin login state
   const [adminUsername, setAdminUsername] = useState('');
@@ -21,19 +22,29 @@ const LoginPage = () => {
   const [memberPin, setMemberPin] = useState('');
   const [memberError, setMemberError] = useState('');
 
-  const handleAdminLogin = () => {
+  const handleAdminLogin = async () => {
     setAdminError('');
-    const result = login(adminUsername, adminPin);
-    if (!result.success) {
-      setAdminError(result.error || 'Identifiants incorrects');
+    setIsLoading(true);
+    try {
+      const result = await login(adminUsername, adminPin);
+      if (!result.success) {
+        setAdminError(result.error || 'Identifiants incorrects');
+      }
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  const handleMemberLogin = () => {
+  const handleMemberLogin = async () => {
     setMemberError('');
-    const result = login(memberPhone, memberPin);
-    if (!result.success) {
-      setMemberError(result.error || 'Identifiants incorrects');
+    setIsLoading(true);
+    try {
+      const result = await login(memberPhone, memberPin);
+      if (!result.success) {
+        setMemberError(result.error || 'Identifiants incorrects');
+      }
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -106,9 +117,9 @@ const LoginPage = () => {
                     <p className="text-xs text-destructive">{adminError}</p>
                   )}
                 </div>
-                <Button className="w-full" onClick={handleAdminLogin}>
+                <Button className="w-full" onClick={handleAdminLogin} disabled={isLoading}>
                   <Lock className="h-4 w-4 mr-2" />
-                  Se connecter
+                  {isLoading ? 'Connexion...' : 'Se connecter'}
                 </Button>
                 <p className="text-xs text-center text-muted-foreground">
                   Connexion réservée au Président et au Secrétaire
@@ -152,9 +163,9 @@ const LoginPage = () => {
                     <p className="text-xs text-destructive">{memberError}</p>
                   )}
                 </div>
-                <Button className="w-full" onClick={handleMemberLogin}>
+                <Button className="w-full" onClick={handleMemberLogin} disabled={isLoading}>
                   <Lock className="h-4 w-4 mr-2" />
-                  Se connecter
+                  {isLoading ? 'Connexion...' : 'Se connecter'}
                 </Button>
                 <p className="text-xs text-center text-muted-foreground">
                   Utilisez le PIN fourni par l'association

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,7 +10,8 @@ import {
   DialogContent, 
   DialogHeader,
   DialogTitle,
-  DialogFooter
+  DialogFooter,
+  DialogDescription
 } from '@/components/ui/dialog';
 import {
   Select,
@@ -19,16 +20,22 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { SectionHeader } from '@/components/SectionHeader';
 import { MemberAvatar } from '@/components/MemberAvatar';
 import { MemberSearchSelect } from '@/components/MemberSearchSelect';
 import { useAuth } from '@/contexts/AuthContext';
+import { useMembers } from '@/hooks/useMembers';
 import { 
-  seances, 
-  members,
-  getMemberById, 
-  getMemberFullName,
-  formatDate 
+  useSeances, 
+  useAddSeance, 
+  useUpdateSeance, 
+  useDeleteSeance,
+  useUpdatePresences 
+} from '@/hooks/useSeances';
+import { 
+  formatDate, 
+  getRoleLabel 
 } from '@/data/mockData';
 import { Seance, PresenceStatus } from '@/types';
 import { 
@@ -43,16 +50,28 @@ import {
   FileText,
   Plus,
   Edit,
-  Trash2
+  Trash2,
+  Save,
+  Eye
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const SeancesPage = () => {
   const { isAdmin } = useAuth();
+  const { data: members = [] } = useMembers();
+  const { data: seancesList = [] } = useSeances();
+  const addSeanceMutation = useAddSeance();
+  const updateSeanceMutation = useUpdateSeance();
+  const deleteSeanceMutation = useDeleteSeance();
+  const updatePresencesMutation = useUpdatePresences();
+
   const [selectedSeance, setSelectedSeance] = useState<Seance | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
-  const [seancesList, setSeancesList] = useState<Seance[]>(seances);
+  const [showPvModal, setShowPvModal] = useState(false);
+  const [showDetailModal, setShowDetailModal] = useState(false);
+  const [pvContent, setPvContent] = useState('');
+  const [pvSeance, setPvSeance] = useState<Seance | null>(null);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -64,8 +83,14 @@ const SeancesPage = () => {
     ordreJour: '',
   });
 
+  // Presence editing
+  const [editingPresences, setEditingPresences] = useState(false);
+  const [presenceMap, setPresenceMap] = useState<Record<string, PresenceStatus>>({});
+
   const prochaineSeance = seancesList.find(s => s.status === 'planifiee');
   const seancesPassees = seancesList.filter(s => s.status !== 'planifiee');
+
+  const getMemberById = (id: string) => members.find(m => m.id === id);
 
   const getPresenceCount = (seance: Seance) => {
     const presents = seance.presences.filter(p => p.status === 'present').length;
@@ -94,21 +119,7 @@ const SeancesPage = () => {
     }
   };
 
-  const handleAddSeance = () => {
-    const newSeance: Seance = {
-      id: Date.now().toString(),
-      date: formData.date,
-      heure: formData.heure,
-      lieu: formData.lieu,
-      presidentSeance: formData.presidentSeance,
-      secretaireSeance: formData.secretaireSeance,
-      ordreJour: formData.ordreJour.split('\n').filter(item => item.trim()),
-      status: 'planifiee',
-      presences: [],
-    };
-    
-    setSeancesList([newSeance, ...seancesList]);
-    setShowAddModal(false);
+  const resetForm = () => {
     setFormData({
       date: '',
       heure: '15:00',
@@ -117,6 +128,20 @@ const SeancesPage = () => {
       secretaireSeance: '',
       ordreJour: '',
     });
+  };
+
+  const handleAddSeance = async () => {
+    await addSeanceMutation.mutateAsync({
+      date: formData.date,
+      heure: formData.heure,
+      lieu: formData.lieu,
+      presidentSeance: formData.presidentSeance,
+      secretaireSeance: formData.secretaireSeance,
+      ordreJour: formData.ordreJour.split('\n').filter(item => item.trim()),
+      status: 'planifiee',
+    });
+    setShowAddModal(false);
+    resetForm();
   };
 
   const handleEditSeance = (seance: Seance) => {
@@ -132,41 +157,104 @@ const SeancesPage = () => {
     setShowEditModal(true);
   };
 
-  const handleSaveEdit = () => {
+  const handleSaveEdit = async () => {
     if (!selectedSeance) return;
     
-    setSeancesList(seancesList.map(s => {
-      if (s.id === selectedSeance.id) {
-        return {
-          ...s,
-          date: formData.date,
-          heure: formData.heure,
-          lieu: formData.lieu,
-          presidentSeance: formData.presidentSeance,
-          secretaireSeance: formData.secretaireSeance,
-          ordreJour: formData.ordreJour.split('\n').filter(item => item.trim()),
-        };
+    await updateSeanceMutation.mutateAsync({
+      id: selectedSeance.id,
+      updates: {
+        date: formData.date,
+        heure: formData.heure,
+        lieu: formData.lieu,
+        presidentSeance: formData.presidentSeance,
+        secretaireSeance: formData.secretaireSeance,
+        ordreJour: formData.ordreJour.split('\n').filter(item => item.trim()),
       }
-      return s;
-    }));
+    });
     
     setShowEditModal(false);
     setSelectedSeance(null);
+    resetForm();
   };
 
-  const handleDeleteSeance = (seanceId: string) => {
+  const handleDeleteSeance = async (seanceId: string) => {
     if (confirm('Êtes-vous sûr de vouloir supprimer cette séance ?')) {
-      setSeancesList(seancesList.filter(s => s.id !== seanceId));
+      await deleteSeanceMutation.mutateAsync(seanceId);
     }
   };
 
-  const handleChangeStatus = (seanceId: string, status: Seance['status']) => {
-    setSeancesList(seancesList.map(s => {
-      if (s.id === seanceId) {
-        return { ...s, status };
+  const handleChangeStatus = async (seanceId: string, status: Seance['status']) => {
+    await updateSeanceMutation.mutateAsync({
+      id: seanceId,
+      updates: { status }
+    });
+  };
+
+  // PV Management
+  const handleOpenPvEditor = (seance: Seance) => {
+    setPvSeance(seance);
+    setPvContent(seance.pvContent || '');
+    setShowPvModal(true);
+  };
+
+  const handleSavePv = async () => {
+    if (!pvSeance) return;
+    await updateSeanceMutation.mutateAsync({
+      id: pvSeance.id,
+      updates: { pvContent: pvContent }
+    });
+    setShowPvModal(false);
+    setPvSeance(null);
+    setPvContent('');
+  };
+
+  const handleDeletePv = async () => {
+    if (!pvSeance) return;
+    if (confirm('Êtes-vous sûr de vouloir supprimer ce PV ?')) {
+      await updateSeanceMutation.mutateAsync({
+        id: pvSeance.id,
+        updates: { pvContent: '' }
+      });
+      setShowPvModal(false);
+      setPvSeance(null);
+      setPvContent('');
+    }
+  };
+
+  // Presence management
+  const handleStartPresenceEdit = (seance: Seance) => {
+    const map: Record<string, PresenceStatus> = {};
+    seance.presences.forEach(p => {
+      map[p.memberId] = p.status;
+    });
+    // Initialize all members not yet in presences
+    members.forEach(m => {
+      if (!map[m.id]) {
+        map[m.id] = 'absent';
       }
-      return s;
+    });
+    setPresenceMap(map);
+    setEditingPresences(true);
+    setSelectedSeance(seance);
+  };
+
+  const handleSavePresences = async () => {
+    if (!selectedSeance) return;
+    const presences = Object.entries(presenceMap).map(([memberId, status]) => ({
+      memberId,
+      status,
     }));
+    await updatePresencesMutation.mutateAsync({
+      seanceId: selectedSeance.id,
+      presences,
+    });
+    setEditingPresences(false);
+    setSelectedSeance(null);
+  };
+
+  const handleViewDetail = (seance: Seance) => {
+    setSelectedSeance(seance);
+    setShowDetailModal(true);
   };
 
   return (
@@ -177,7 +265,7 @@ const SeancesPage = () => {
           <div>
             <h1 className="text-xl font-bold text-primary-foreground mb-1">Séances</h1>
             <p className="text-sm text-primary-foreground/80">
-              Réunions et présences
+              Réunions, présences et PV
             </p>
           </div>
           {isAdmin && (
@@ -225,38 +313,36 @@ const SeancesPage = () => {
                 </div>
 
                 <div className="border-t pt-3 space-y-2">
-                  <div className="flex items-center gap-3">
-                    {getMemberById(prochaineSeance.presidentSeance) && (
-                      <>
-                        <MemberAvatar 
-                          member={getMemberById(prochaineSeance.presidentSeance)!} 
-                          size="sm" 
-                        />
-                        <div>
-                          <p className="text-xs text-muted-foreground">Président de séance</p>
-                          <p className="text-sm font-medium">
-                            {getMemberFullName(getMemberById(prochaineSeance.presidentSeance)!)}
-                          </p>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-3">
-                    {getMemberById(prochaineSeance.secretaireSeance) && (
-                      <>
-                        <MemberAvatar 
-                          member={getMemberById(prochaineSeance.secretaireSeance)!} 
-                          size="sm" 
-                        />
-                        <div>
-                          <p className="text-xs text-muted-foreground">Secrétaire de séance</p>
-                          <p className="text-sm font-medium">
-                            {getMemberFullName(getMemberById(prochaineSeance.secretaireSeance)!)}
-                          </p>
-                        </div>
-                      </>
-                    )}
-                  </div>
+                  {getMemberById(prochaineSeance.presidentSeance) && (
+                    <div className="flex items-center gap-3">
+                      <MemberAvatar 
+                        member={getMemberById(prochaineSeance.presidentSeance)!} 
+                        size="sm" 
+                      />
+                      <div>
+                        <p className="text-xs text-muted-foreground">Président de séance</p>
+                        <p className="text-sm font-medium">
+                          {getMemberById(prochaineSeance.presidentSeance)!.firstName}{' '}
+                          {getMemberById(prochaineSeance.presidentSeance)!.lastName}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                  {getMemberById(prochaineSeance.secretaireSeance) && (
+                    <div className="flex items-center gap-3">
+                      <MemberAvatar 
+                        member={getMemberById(prochaineSeance.secretaireSeance)!} 
+                        size="sm" 
+                      />
+                      <div>
+                        <p className="text-xs text-muted-foreground">Secrétaire de séance</p>
+                        <p className="text-sm font-medium">
+                          {getMemberById(prochaineSeance.secretaireSeance)!.firstName}{' '}
+                          {getMemberById(prochaineSeance.secretaireSeance)!.lastName}
+                        </p>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div className="border-t pt-3 mt-3">
@@ -283,6 +369,14 @@ const SeancesPage = () => {
                     >
                       <CheckCircle2 className="h-4 w-4 mr-1" />
                       Terminer
+                    </Button>
+                    <Button 
+                      size="sm" 
+                      variant="outline"
+                      onClick={() => handleStartPresenceEdit(prochaineSeance)}
+                    >
+                      <Users className="h-4 w-4 mr-1" />
+                      Présences
                     </Button>
                     <Button 
                       size="sm" 
@@ -313,11 +407,13 @@ const SeancesPage = () => {
               <Card 
                 key={seance.id}
                 className="cursor-pointer hover:shadow-md transition-shadow"
-                onClick={() => setSelectedSeance(seance)}
               >
                 <CardContent className="p-3">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
+                    <div 
+                      className="flex items-center gap-3 flex-1"
+                      onClick={() => handleViewDetail(seance)}
+                    >
                       <div className="h-10 w-10 rounded-lg bg-muted flex items-center justify-center">
                         <Calendar className="h-5 w-5 text-muted-foreground" />
                       </div>
@@ -328,23 +424,71 @@ const SeancesPage = () => {
                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
                           <Users className="h-3 w-3" />
                           <span>Présences : {getPresenceCount(seance)}</span>
+                          {seance.pvContent && (
+                            <Badge variant="outline" className="text-[10px] px-1 py-0">
+                              <FileText className="h-2.5 w-2.5 mr-0.5" />
+                              PV
+                            </Badge>
+                          )}
                         </div>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1">
                       {getStatusBadge(seance.status)}
+                      {isAdmin && (
+                        <>
+                          <Button 
+                            size="sm" 
+                            variant="ghost" 
+                            className="h-8 w-8 p-0"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenPvEditor(seance);
+                            }}
+                          >
+                            <FileText className="h-4 w-4 text-primary" />
+                          </Button>
+                          <Button 
+                            size="sm" 
+                            variant="ghost" 
+                            className="h-8 w-8 p-0"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleEditSeance(seance);
+                            }}
+                          >
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button 
+                            size="sm" 
+                            variant="ghost" 
+                            className="h-8 w-8 p-0 text-destructive"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteSeance(seance.id);
+                            }}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </>
+                      )}
                       <ChevronRight className="h-4 w-4 text-muted-foreground" />
                     </div>
                   </div>
                 </CardContent>
               </Card>
             ))}
+            {seancesPassees.length === 0 && (
+              <p className="text-center text-muted-foreground py-8 text-sm">
+                Aucune séance passée
+              </p>
+            )}
           </div>
         </section>
       </div>
 
       {/* Modal détail séance */}
-      <Dialog open={!!selectedSeance} onOpenChange={() => setSelectedSeance(null)}>
+      <Dialog open={showDetailModal} onOpenChange={setShowDetailModal}>
         <DialogContent className="max-w-md mx-4 max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center justify-between">
@@ -366,6 +510,38 @@ const SeancesPage = () => {
                 </div>
               </div>
 
+              {/* Ordre du jour */}
+              {selectedSeance.ordreJour.length > 0 && (
+                <div>
+                  <h4 className="font-medium mb-2 flex items-center gap-2">
+                    <FileText className="h-4 w-4 text-primary" />
+                    Ordre du jour
+                  </h4>
+                  <ul className="text-sm text-muted-foreground space-y-1">
+                    {selectedSeance.ordreJour.map((item, idx) => (
+                      <li key={idx} className="flex items-start gap-2">
+                        <span className="text-primary">{idx + 1}.</span>
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* PV Content */}
+              {selectedSeance.pvContent && (
+                <div>
+                  <h4 className="font-medium mb-2 flex items-center gap-2">
+                    <FileText className="h-4 w-4 text-primary" />
+                    Procès-verbal
+                  </h4>
+                  <div className="bg-muted/30 rounded-lg p-3 text-sm whitespace-pre-wrap">
+                    {selectedSeance.pvContent}
+                  </div>
+                </div>
+              )}
+
+              {/* Présences */}
               <div>
                 <h4 className="font-medium mb-2 flex items-center gap-2">
                   <Users className="h-4 w-4 text-primary" />
@@ -412,8 +588,156 @@ const SeancesPage = () => {
                   <span>Absent</span>
                 </div>
               </div>
+
+              {isAdmin && (
+                <div className="border-t pt-3 flex gap-2">
+                  <Button 
+                    size="sm" 
+                    variant="outline" 
+                    className="flex-1"
+                    onClick={() => {
+                      setShowDetailModal(false);
+                      handleStartPresenceEdit(selectedSeance);
+                    }}
+                  >
+                    <Users className="h-4 w-4 mr-1" />
+                    Modifier présences
+                  </Button>
+                  <Button 
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => {
+                      setShowDetailModal(false);
+                      handleOpenPvEditor(selectedSeance);
+                    }}
+                  >
+                    <FileText className="h-4 w-4 mr-1" />
+                    {selectedSeance.pvContent ? 'Modifier PV' : 'Rédiger PV'}
+                  </Button>
+                </div>
+              )}
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal PV Editor */}
+      <Dialog open={showPvModal} onOpenChange={setShowPvModal}>
+        <DialogContent className="max-w-lg mx-4 max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileText className="h-5 w-5 text-primary" />
+              {pvSeance?.pvContent ? 'Modifier le PV' : 'Rédiger le PV'}
+            </DialogTitle>
+            <DialogDescription>
+              Procès-verbal de la séance du {pvSeance && formatDate(pvSeance.date)}
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            {/* PV Template hint */}
+            {!pvContent && (
+              <div className="bg-muted/50 rounded-lg p-3 text-xs text-muted-foreground">
+                <p className="font-medium mb-1">Modèle de PV :</p>
+                <p>1. Date, heure et lieu de la réunion</p>
+                <p>2. Membres présents / absents / excusés</p>
+                <p>3. Lecture et adoption du PV précédent</p>
+                <p>4. Points abordés (selon l'ordre du jour)</p>
+                <p>5. Décisions prises</p>
+                <p>6. Questions diverses</p>
+                <p>7. Date de la prochaine séance</p>
+              </div>
+            )}
+
+            <Textarea 
+              placeholder="Rédigez le procès-verbal ici...&#10;&#10;PROCÈS-VERBAL DE LA RÉUNION&#10;&#10;Date : ...&#10;Heure : ...&#10;Lieu : ...&#10;&#10;Membres présents : ...&#10;Membres absents : ...&#10;Membres excusés : ...&#10;&#10;ORDRE DU JOUR&#10;1. ...&#10;&#10;DÉROULEMENT DE LA SÉANCE&#10;..."
+              value={pvContent}
+              onChange={(e) => setPvContent(e.target.value)}
+              rows={15}
+              className="font-mono text-sm"
+            />
+            
+            <p className="text-xs text-muted-foreground text-right">
+              {pvContent.length} caractères
+            </p>
+          </div>
+
+          <DialogFooter className="gap-2">
+            {pvSeance?.pvContent && (
+              <Button 
+                variant="destructive" 
+                size="sm"
+                onClick={handleDeletePv}
+              >
+                <Trash2 className="h-4 w-4 mr-1" />
+                Supprimer PV
+              </Button>
+            )}
+            <Button variant="outline" onClick={() => setShowPvModal(false)}>
+              Annuler
+            </Button>
+            <Button onClick={handleSavePv} disabled={!pvContent.trim()}>
+              <Save className="h-4 w-4 mr-1" />
+              Enregistrer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Présences */}
+      <Dialog open={editingPresences} onOpenChange={setEditingPresences}>
+        <DialogContent className="max-w-md mx-4 max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Users className="h-5 w-5 text-primary" />
+              Feuille de présence
+            </DialogTitle>
+            <DialogDescription>
+              {selectedSeance && `Séance du ${formatDate(selectedSeance.date)}`}
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-2 max-h-[50vh] overflow-y-auto">
+            {members.map(member => (
+              <div 
+                key={member.id}
+                className="flex items-center justify-between p-2 rounded-lg bg-muted/30"
+              >
+                <div className="flex items-center gap-2">
+                  <MemberAvatar member={member} size="sm" />
+                  <span className="text-sm">
+                    {member.firstName} {member.lastName}
+                  </span>
+                </div>
+                <Select
+                  value={presenceMap[member.id] || 'absent'}
+                  onValueChange={(v) => setPresenceMap(prev => ({
+                    ...prev,
+                    [member.id]: v as PresenceStatus
+                  }))}
+                >
+                  <SelectTrigger className="w-28 h-8">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="present">Présent</SelectItem>
+                    <SelectItem value="absent">Absent</SelectItem>
+                    <SelectItem value="excuse">Excusé</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            ))}
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setEditingPresences(false)}>
+              Annuler
+            </Button>
+            <Button onClick={handleSavePresences}>
+              <Save className="h-4 w-4 mr-1" />
+              Enregistrer
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
