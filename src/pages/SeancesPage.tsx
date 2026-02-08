@@ -52,9 +52,11 @@ import {
   Edit,
   Trash2,
   Save,
-  Eye
+  Eye,
+  Download
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { generatePvPdf } from '@/lib/generatePdf';
 
 const SeancesPage = () => {
   const { isAdmin } = useAuth();
@@ -219,6 +221,27 @@ const SeancesPage = () => {
       setPvSeance(null);
       setPvContent('');
     }
+  };
+
+  const handleDownloadPv = (seance: Seance) => {
+    if (!seance.pvContent) return;
+    const president = getMemberById(seance.presidentSeance);
+    const secretaire = getMemberById(seance.secretaireSeance);
+    const presences = seance.presences.map(p => {
+      const m = getMemberById(p.memberId);
+      return { name: m ? `${m.firstName} ${m.lastName}` : 'Inconnu', status: p.status };
+    });
+    const pdf = generatePvPdf({
+      date: formatDate(seance.date),
+      heure: seance.heure,
+      lieu: seance.lieu,
+      presidentSeance: president ? `${president.firstName} ${president.lastName}` : undefined,
+      secretaireSeance: secretaire ? `${secretaire.firstName} ${secretaire.lastName}` : undefined,
+      ordreJour: seance.ordreJour,
+      pvContent: seance.pvContent,
+      presences,
+    });
+    pdf.save(`PV_Reunion_${seance.date}.pdf`);
   };
 
   // Presence management
@@ -531,10 +554,20 @@ const SeancesPage = () => {
               {/* PV Content */}
               {selectedSeance.pvContent && (
                 <div>
-                  <h4 className="font-medium mb-2 flex items-center gap-2">
-                    <FileText className="h-4 w-4 text-primary" />
-                    Procès-verbal
-                  </h4>
+                  <div className="flex items-center justify-between mb-2">
+                    <h4 className="font-medium flex items-center gap-2">
+                      <FileText className="h-4 w-4 text-primary" />
+                      Procès-verbal
+                    </h4>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleDownloadPv(selectedSeance)}
+                    >
+                      <Download className="h-4 w-4 mr-1" />
+                      PDF
+                    </Button>
+                  </div>
                   <div className="bg-muted/30 rounded-lg p-3 text-sm whitespace-pre-wrap">
                     {selectedSeance.pvContent}
                   </div>
@@ -664,14 +697,24 @@ const SeancesPage = () => {
 
           <DialogFooter className="gap-2">
             {pvSeance?.pvContent && (
-              <Button 
-                variant="destructive" 
-                size="sm"
-                onClick={handleDeletePv}
-              >
-                <Trash2 className="h-4 w-4 mr-1" />
-                Supprimer PV
-              </Button>
+              <>
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={() => pvSeance && handleDownloadPv(pvSeance)}
+                >
+                  <Download className="h-4 w-4 mr-1" />
+                  Télécharger PDF
+                </Button>
+                <Button 
+                  variant="destructive" 
+                  size="sm"
+                  onClick={handleDeletePv}
+                >
+                  <Trash2 className="h-4 w-4 mr-1" />
+                  Supprimer PV
+                </Button>
+              </>
             )}
             <Button variant="outline" onClick={() => setShowPvModal(false)}>
               Annuler
