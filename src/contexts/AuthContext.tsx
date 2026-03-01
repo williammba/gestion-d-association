@@ -1,66 +1,39 @@
 import { createContext, useContext, useState, ReactNode } from 'react';
 import { Member, AuthState } from '@/types';
 import { supabase } from '@/integrations/supabase/client';
+import { useAssociation } from './AssociationContext';
 
 interface AuthContextType extends AuthState {
-  login: (identifier: string, pin: string) => Promise<{ success: boolean; error?: string }>;
+  login: (phone: string, pin: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => void;
   isAdminUser: () => boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const ADMIN_USERNAME = 'AJBA';
-
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
+  const { currentAssociation } = useAssociation();
+  
   const [authState, setAuthState] = useState<AuthState>({
     isAuthenticated: false,
     currentMember: null,
     isAdmin: false,
     loginType: null,
+    currentAssociation: null,
   });
 
-  const login = async (identifier: string, pin: string): Promise<{ success: boolean; error?: string }> => {
-    // Admin login (AJBA + configurable PIN from app_settings)
-    if (identifier.toUpperCase() === ADMIN_USERNAME) {
-      // Fetch admin PIN from app_settings
-      const { data: setting } = await supabase
-        .from('app_settings')
-        .select('value')
-        .eq('key', 'admin_pin')
-        .maybeSingle();
-      
-      const adminPin = setting?.value || '1234';
-      
-      if (pin !== adminPin) {
-        return { success: false, error: 'Code PIN administrateur incorrect' };
-      }
-
-      // Find the president or secretary for admin session
-      const { data: adminMembers } = await supabase
-        .from('members')
-        .select('*')
-        .in('role', ['president', 'secretaire'])
-        .limit(1);
-      
-      const adminMember = adminMembers?.[0];
-      const mappedMember = adminMember ? mapDbToMember(adminMember) : null;
-
-      setAuthState({
-        isAuthenticated: true,
-        currentMember: mappedMember,
-        isAdmin: true,
-        loginType: 'admin',
-      });
-      return { success: true };
+  const login = async (phone: string, pin: string): Promise<{ success: boolean; error?: string }> => {
+    if (!currentAssociation) {
+      return { success: false, error: 'Aucune association sélectionnée' };
     }
 
-    // Member login (phone + PIN) - query Supabase
-    const cleanPhone = identifier.replace(/\s/g, '');
+    // Member login (phone + PIN) within current association
+    const cleanPhone = phone.replace(/\s/g, '');
     
     const { data: allMembers, error } = await supabase
       .from('members')
-      .select('*');
+      .select('*')
+      .eq('association_id', currentAssociation.id);
     
     if (error) {
       return { success: false, error: 'Erreur de connexion au serveur' };
@@ -72,7 +45,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     });
 
     if (!member) {
-      return { success: false, error: 'Numéro de téléphone non trouvé' };
+      return { success: false, error: 'Numéro de téléphone non trouvé dans cette association' };
     }
 
     if (member.pin !== pin) {
@@ -86,7 +59,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       isAuthenticated: true,
       currentMember: mappedMember,
       isAdmin,
-      loginType: 'member',
+      loginType: isAdmin ? 'admin' : 'member',
+      currentAssociation,
     });
 
     return { success: true };
@@ -98,6 +72,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       currentMember: null,
       isAdmin: false,
       loginType: null,
+      currentAssociation: null,
     });
   };
 
@@ -130,6 +105,7 @@ export const useAuth = () => {
 // Helper to map DB row to Member type
 const mapDbToMember = (row: any): Member => ({
   id: row.id,
+  associationId: row.association_id || undefined,
   firstName: row.first_name,
   lastName: row.last_name,
   phone: row.phone,

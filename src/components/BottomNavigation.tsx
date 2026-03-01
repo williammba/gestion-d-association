@@ -3,22 +3,24 @@ import { Home, Users, Landmark, Wallet, Calendar, User, Settings } from 'lucide-
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 
-const navItems = [
-  { path: '/', icon: Home, label: 'Accueil' },
-  { path: '/membres', icon: Users, label: 'Membres' },
-  { path: '/tontines', icon: Wallet, label: 'Tontines' },
-  { path: '/banques', icon: Landmark, label: 'Banques' },
-  { path: '/seances', icon: Calendar, label: 'Séances' },
-  { path: '/profil', icon: User, label: 'Profil' },
+const getNavItems = (basePath: string) => [
+  { path: `${basePath}/`, icon: Home, label: 'Accueil' },
+  { path: `${basePath}/membres`, icon: Users, label: 'Membres' },
+  { path: `${basePath}/tontines`, icon: Wallet, label: 'Tontines' },
+  { path: `${basePath}/banques`, icon: Landmark, label: 'Banques' },
+  { path: `${basePath}/seances`, icon: Calendar, label: 'Séances' },
+  { path: `${basePath}/profil`, icon: User, label: 'Profil' },
 ];
 
 export const BottomNavigation = () => {
   const location = useLocation();
-  const { isAdmin } = useAuth();
+  const { isAdmin, currentAssociation } = useAuth();
+  
+  const basePath = currentAssociation ? `/a/${currentAssociation.identifier}` : '';
+  const navItems = getNavItems(basePath);
 
-  // Ajouter Paramètres si admin
   const displayItems = isAdmin 
-    ? [...navItems.slice(0, -1), { path: '/parametres', icon: Settings, label: 'Paramètres' }, navItems[navItems.length - 1]]
+    ? [...navItems.slice(0, -1), { path: `${basePath}/parametres`, icon: Settings, label: 'Paramètres' }, navItems[navItems.length - 1]]
     : navItems;
 
   return (

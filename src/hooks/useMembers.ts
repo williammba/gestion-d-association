@@ -2,10 +2,12 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Member } from '@/types';
 import { toast } from 'sonner';
+import { useAuth } from '@/contexts/AuthContext';
 
 // Map database columns to Member type
 const mapDbToMember = (row: any): Member => ({
   id: row.id,
+  associationId: row.association_id || undefined,
   firstName: row.first_name,
   lastName: row.last_name,
   phone: row.phone,
@@ -38,20 +40,30 @@ const mapMemberToDb = (member: Partial<Member>) => ({
   solde_annuelle: member.soldeAnnuelle,
   solde_secours: member.soldeSecours,
   total_sanctions: member.totalSanctions,
+  association_id: member.associationId || null,
 });
 
 export const useMembers = () => {
+  const { currentAssociation } = useAuth();
+  const associationId = currentAssociation?.id;
+
   return useQuery({
-    queryKey: ['members'],
+    queryKey: ['members', associationId],
     queryFn: async () => {
-      const { data, error } = await supabase
+      let query = supabase
         .from('members')
         .select('*')
         .order('first_name');
       
+      if (associationId) {
+        query = query.eq('association_id', associationId);
+      }
+      
+      const { data, error } = await query;
       if (error) throw error;
       return data.map(mapDbToMember);
     },
+    enabled: !!associationId,
   });
 };
 
@@ -74,12 +86,18 @@ export const useMember = (id: string) => {
 
 export const useAddMember = () => {
   const queryClient = useQueryClient();
+  const { currentAssociation } = useAuth();
   
   return useMutation({
     mutationFn: async (member: Omit<Member, 'id'>) => {
+      const dbData = mapMemberToDb({
+        ...member,
+        associationId: currentAssociation?.id,
+      });
+      
       const { data, error } = await supabase
         .from('members')
-        .insert(mapMemberToDb(member))
+        .insert(dbData)
         .select()
         .single();
       
@@ -164,7 +182,13 @@ export const useRegeneratePin = () => {
   
   return useMutation({
     mutationFn: async (id: string) => {
-      const newPin = Math.floor(1000 + Math.random() * 9000).toString();
+      // Generate PIN starting with SA
+      const length = 2 + Math.floor(Math.random() * 3);
+      let digits = '';
+      for (let i = 0; i < length; i++) {
+        digits += Math.floor(Math.random() * 10).toString();
+      }
+      const newPin = 'SA' + digits;
       
       const { data, error } = await supabase
         .from('members')

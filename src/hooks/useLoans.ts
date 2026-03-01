@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Loan, BankType } from '@/types';
 import { toast } from 'sonner';
+import { useAuth } from '@/contexts/AuthContext';
 
 const mapDbToLoan = (row: any): Loan => ({
   id: row.id,
@@ -16,22 +17,25 @@ const mapDbToLoan = (row: any): Loan => ({
 });
 
 export const useLoans = (bankType?: BankType) => {
+  const { currentAssociation } = useAuth();
+  const associationId = currentAssociation?.id;
+
   return useQuery({
-    queryKey: ['loans', bankType],
+    queryKey: ['loans', bankType, associationId],
     queryFn: async () => {
       let query = supabase
         .from('loans')
         .select('*')
         .order('date_emprunt', { ascending: false });
       
-      if (bankType) {
-        query = query.eq('bank_type', bankType);
-      }
+      if (bankType) query = query.eq('bank_type', bankType);
+      if (associationId) query = query.eq('association_id', associationId);
       
       const { data, error } = await query;
       if (error) throw error;
       return data.map(mapDbToLoan);
     },
+    enabled: !!associationId,
   });
 };
 
@@ -54,6 +58,7 @@ export const useMemberLoans = (memberId: string) => {
 
 export const useAddLoan = () => {
   const queryClient = useQueryClient();
+  const { currentAssociation } = useAuth();
   
   return useMutation({
     mutationFn: async (loan: Omit<Loan, 'id'>) => {
@@ -68,13 +73,13 @@ export const useAddLoan = () => {
           date_emprunt: loan.dateEmprunt,
           date_remboursement: loan.dateRemboursement,
           is_rembourse: loan.isRembourse,
+          association_id: currentAssociation?.id || null,
         })
         .select()
         .single();
       
       if (error) throw error;
       
-      // Add a transaction for the loan
       await supabase
         .from('bank_transactions')
         .insert({
@@ -84,6 +89,7 @@ export const useAddLoan = () => {
           bank_type: loan.bankType,
           date: loan.dateEmprunt,
           description: `Emprunt - Remboursement prévu le ${new Date(loan.dateRemboursement).toLocaleDateString('fr-FR')}`,
+          association_id: currentAssociation?.id || null,
         });
       
       return mapDbToLoan(data);
@@ -101,10 +107,10 @@ export const useAddLoan = () => {
 
 export const useRepayLoan = () => {
   const queryClient = useQueryClient();
+  const { currentAssociation } = useAuth();
   
   return useMutation({
     mutationFn: async (id: string) => {
-      // Get the loan first
       const { data: loan, error: fetchError } = await supabase
         .from('loans')
         .select('*')
@@ -113,7 +119,6 @@ export const useRepayLoan = () => {
       
       if (fetchError) throw fetchError;
       
-      // Mark as repaid
       const { data, error } = await supabase
         .from('loans')
         .update({ is_rembourse: true })
@@ -123,7 +128,6 @@ export const useRepayLoan = () => {
       
       if (error) throw error;
       
-      // Add repayment transaction
       await supabase
         .from('bank_transactions')
         .insert({
@@ -133,6 +137,7 @@ export const useRepayLoan = () => {
           bank_type: loan.bank_type,
           date: new Date().toISOString().split('T')[0],
           description: 'Remboursement d\'emprunt',
+          association_id: currentAssociation?.id || null,
         });
       
       return mapDbToLoan(data);
