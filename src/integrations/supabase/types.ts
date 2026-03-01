@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       app_settings: {
         Row: {
+          association_id: string | null
           created_at: string
           id: string
           key: string
@@ -23,6 +24,7 @@ export type Database = {
           value: string
         }
         Insert: {
+          association_id?: string | null
           created_at?: string
           id?: string
           key: string
@@ -30,16 +32,59 @@ export type Database = {
           value: string
         }
         Update: {
+          association_id?: string | null
           created_at?: string
           id?: string
           key?: string
           updated_at?: string
           value?: string
         }
+        Relationships: [
+          {
+            foreignKeyName: "app_settings_association_id_fkey"
+            columns: ["association_id"]
+            isOneToOne: false
+            referencedRelation: "associations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      associations: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          description: string | null
+          id: string
+          identifier: string
+          location: string | null
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          identifier: string
+          location?: string | null
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          identifier?: string
+          location?: string | null
+          name?: string
+          updated_at?: string
+        }
         Relationships: []
       }
       bank_accounts: {
         Row: {
+          association_id: string | null
           conditions_retrait: string | null
           created_at: string
           id: string
@@ -49,6 +94,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          association_id?: string | null
           conditions_retrait?: string | null
           created_at?: string
           id?: string
@@ -58,6 +104,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          association_id?: string | null
           conditions_retrait?: string | null
           created_at?: string
           id?: string
@@ -66,10 +113,19 @@ export type Database = {
           type?: Database["public"]["Enums"]["bank_type"]
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "bank_accounts_association_id_fkey"
+            columns: ["association_id"]
+            isOneToOne: false
+            referencedRelation: "associations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       bank_transactions: {
         Row: {
+          association_id: string | null
           bank_type: Database["public"]["Enums"]["bank_type"]
           created_at: string
           date: string
@@ -80,6 +136,7 @@ export type Database = {
           type: Database["public"]["Enums"]["transaction_type"]
         }
         Insert: {
+          association_id?: string | null
           bank_type: Database["public"]["Enums"]["bank_type"]
           created_at?: string
           date?: string
@@ -90,6 +147,7 @@ export type Database = {
           type: Database["public"]["Enums"]["transaction_type"]
         }
         Update: {
+          association_id?: string | null
           bank_type?: Database["public"]["Enums"]["bank_type"]
           created_at?: string
           date?: string
@@ -101,6 +159,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "bank_transactions_association_id_fkey"
+            columns: ["association_id"]
+            isOneToOne: false
+            referencedRelation: "associations"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "bank_transactions_member_id_fkey"
             columns: ["member_id"]
             isOneToOne: false
@@ -111,6 +176,7 @@ export type Database = {
       }
       caisse_accounts: {
         Row: {
+          association_id: string | null
           created_at: string
           description: string | null
           id: string
@@ -119,6 +185,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          association_id?: string | null
           created_at?: string
           description?: string | null
           id?: string
@@ -127,6 +194,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          association_id?: string | null
           created_at?: string
           description?: string | null
           id?: string
@@ -134,10 +202,19 @@ export type Database = {
           type?: Database["public"]["Enums"]["caisse_type"]
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "caisse_accounts_association_id_fkey"
+            columns: ["association_id"]
+            isOneToOne: false
+            referencedRelation: "associations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       caisse_transactions: {
         Row: {
+          association_id: string | null
           caisse_type: Database["public"]["Enums"]["caisse_type"]
           created_at: string
           date: string
@@ -148,6 +225,7 @@ export type Database = {
           type: string
         }
         Insert: {
+          association_id?: string | null
           caisse_type: Database["public"]["Enums"]["caisse_type"]
           created_at?: string
           date?: string
@@ -158,6 +236,7 @@ export type Database = {
           type: string
         }
         Update: {
+          association_id?: string | null
           caisse_type?: Database["public"]["Enums"]["caisse_type"]
           created_at?: string
           date?: string
@@ -169,6 +248,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "caisse_transactions_association_id_fkey"
+            columns: ["association_id"]
+            isOneToOne: false
+            referencedRelation: "associations"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "caisse_transactions_member_id_fkey"
             columns: ["member_id"]
             isOneToOne: false
@@ -179,6 +265,7 @@ export type Database = {
       }
       documents: {
         Row: {
+          association_id: string | null
           created_at: string
           description: string | null
           file_name: string
@@ -190,6 +277,7 @@ export type Database = {
           uploaded_by: string | null
         }
         Insert: {
+          association_id?: string | null
           created_at?: string
           description?: string | null
           file_name: string
@@ -201,6 +289,7 @@ export type Database = {
           uploaded_by?: string | null
         }
         Update: {
+          association_id?: string | null
           created_at?: string
           description?: string | null
           file_name?: string
@@ -213,6 +302,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "documents_association_id_fkey"
+            columns: ["association_id"]
+            isOneToOne: false
+            referencedRelation: "associations"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "documents_uploaded_by_fkey"
             columns: ["uploaded_by"]
             isOneToOne: false
@@ -223,6 +319,7 @@ export type Database = {
       }
       loans: {
         Row: {
+          association_id: string | null
           bank_type: Database["public"]["Enums"]["bank_type"]
           created_at: string
           date_emprunt: string
@@ -235,6 +332,7 @@ export type Database = {
           taux_interet: number
         }
         Insert: {
+          association_id?: string | null
           bank_type: Database["public"]["Enums"]["bank_type"]
           created_at?: string
           date_emprunt?: string
@@ -247,6 +345,7 @@ export type Database = {
           taux_interet: number
         }
         Update: {
+          association_id?: string | null
           bank_type?: Database["public"]["Enums"]["bank_type"]
           created_at?: string
           date_emprunt?: string
@@ -260,6 +359,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "loans_association_id_fkey"
+            columns: ["association_id"]
+            isOneToOne: false
+            referencedRelation: "associations"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "loans_member_id_fkey"
             columns: ["member_id"]
             isOneToOne: false
@@ -270,6 +376,7 @@ export type Database = {
       }
       members: {
         Row: {
+          association_id: string | null
           created_at: string
           date_adhesion: string
           date_naissance: string | null
@@ -289,6 +396,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          association_id?: string | null
           created_at?: string
           date_adhesion?: string
           date_naissance?: string | null
@@ -308,6 +416,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          association_id?: string | null
           created_at?: string
           date_adhesion?: string
           date_naissance?: string | null
@@ -326,10 +435,19 @@ export type Database = {
           total_sanctions?: number
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "members_association_id_fkey"
+            columns: ["association_id"]
+            isOneToOne: false
+            referencedRelation: "associations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       nouvelles_famille: {
         Row: {
+          association_id: string | null
           created_at: string
           date: string
           description: string
@@ -340,6 +458,7 @@ export type Database = {
           type: Database["public"]["Enums"]["event_type"]
         }
         Insert: {
+          association_id?: string | null
           created_at?: string
           date?: string
           description: string
@@ -350,6 +469,7 @@ export type Database = {
           type: Database["public"]["Enums"]["event_type"]
         }
         Update: {
+          association_id?: string | null
           created_at?: string
           date?: string
           description?: string
@@ -361,6 +481,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "nouvelles_famille_association_id_fkey"
+            columns: ["association_id"]
+            isOneToOne: false
+            referencedRelation: "associations"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "nouvelles_famille_member_id_fkey"
             columns: ["member_id"]
             isOneToOne: false
@@ -371,6 +498,7 @@ export type Database = {
       }
       recent_transactions: {
         Row: {
+          association_id: string | null
           category: string
           created_at: string
           date: string
@@ -381,6 +509,7 @@ export type Database = {
           type: string
         }
         Insert: {
+          association_id?: string | null
           category: string
           created_at?: string
           date?: string
@@ -391,6 +520,7 @@ export type Database = {
           type: string
         }
         Update: {
+          association_id?: string | null
           category?: string
           created_at?: string
           date?: string
@@ -401,6 +531,13 @@ export type Database = {
           type?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "recent_transactions_association_id_fkey"
+            columns: ["association_id"]
+            isOneToOne: false
+            referencedRelation: "associations"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "recent_transactions_member_id_fkey"
             columns: ["member_id"]
@@ -451,6 +588,7 @@ export type Database = {
       }
       seances: {
         Row: {
+          association_id: string | null
           created_at: string
           date: string
           heure: string
@@ -464,6 +602,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          association_id?: string | null
           created_at?: string
           date: string
           heure: string
@@ -477,6 +616,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          association_id?: string | null
           created_at?: string
           date?: string
           heure?: string
@@ -490,6 +630,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "seances_association_id_fkey"
+            columns: ["association_id"]
+            isOneToOne: false
+            referencedRelation: "associations"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "seances_president_seance_id_fkey"
             columns: ["president_seance_id"]
@@ -556,6 +703,7 @@ export type Database = {
       }
       tontines: {
         Row: {
+          association_id: string | null
           created_at: string
           cycle_actuel: number
           date_debut: string
@@ -570,6 +718,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          association_id?: string | null
           created_at?: string
           cycle_actuel?: number
           date_debut: string
@@ -584,6 +733,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          association_id?: string | null
           created_at?: string
           cycle_actuel?: number
           date_debut?: string
@@ -598,6 +748,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "tontines_association_id_fkey"
+            columns: ["association_id"]
+            isOneToOne: false
+            referencedRelation: "associations"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "tontines_prochain_beneficiaire_id_fkey"
             columns: ["prochain_beneficiaire_id"]

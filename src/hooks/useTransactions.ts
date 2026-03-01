@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { BankTransaction, CaisseTransaction, BankType, CaisseType, TransactionType } from '@/types';
 import { toast } from 'sonner';
+import { useAuth } from '@/contexts/AuthContext';
 
 // Bank Transactions
 const mapDbToBankTransaction = (row: any): BankTransaction => ({
@@ -15,22 +16,25 @@ const mapDbToBankTransaction = (row: any): BankTransaction => ({
 });
 
 export const useBankTransactions = (bankType?: BankType) => {
+  const { currentAssociation } = useAuth();
+  const associationId = currentAssociation?.id;
+
   return useQuery({
-    queryKey: ['bank_transactions', bankType],
+    queryKey: ['bank_transactions', bankType, associationId],
     queryFn: async () => {
       let query = supabase
         .from('bank_transactions')
         .select('*')
         .order('date', { ascending: false });
       
-      if (bankType) {
-        query = query.eq('bank_type', bankType);
-      }
+      if (bankType) query = query.eq('bank_type', bankType);
+      if (associationId) query = query.eq('association_id', associationId);
       
       const { data, error } = await query;
       if (error) throw error;
       return data.map(mapDbToBankTransaction);
     },
+    enabled: !!associationId,
   });
 };
 
@@ -53,6 +57,7 @@ export const useMemberBankTransactions = (memberId: string) => {
 
 export const useAddBankTransaction = () => {
   const queryClient = useQueryClient();
+  const { currentAssociation } = useAuth();
   
   return useMutation({
     mutationFn: async (transaction: Omit<BankTransaction, 'id'>) => {
@@ -65,6 +70,7 @@ export const useAddBankTransaction = () => {
           bank_type: transaction.bankType,
           date: transaction.date,
           description: transaction.description || null,
+          association_id: currentAssociation?.id || null,
         })
         .select()
         .single();
@@ -96,6 +102,7 @@ export const useAddBankTransaction = () => {
         .from('bank_accounts')
         .select('solde_total')
         .eq('type', transaction.bankType)
+        .eq('association_id', currentAssociation?.id || '')
         .single();
       
       if (accountData) {
@@ -107,7 +114,8 @@ export const useAddBankTransaction = () => {
         await supabase
           .from('bank_accounts')
           .update({ solde_total: newTotal })
-          .eq('type', transaction.bankType);
+          .eq('type', transaction.bankType)
+          .eq('association_id', currentAssociation?.id || '');
       }
       
       return mapDbToBankTransaction(data);
@@ -184,13 +192,16 @@ export const useDeleteBankTransaction = () => {
 
 // Bank Accounts
 export const useBankAccounts = () => {
+  const { currentAssociation } = useAuth();
+  const associationId = currentAssociation?.id;
+
   return useQuery({
-    queryKey: ['bank_accounts'],
+    queryKey: ['bank_accounts', associationId],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('bank_accounts')
-        .select('*');
+      let query = supabase.from('bank_accounts').select('*');
+      if (associationId) query = query.eq('association_id', associationId);
       
+      const { data, error } = await query;
       if (error) throw error;
       return data.map(row => ({
         id: row.id,
@@ -200,6 +211,7 @@ export const useBankAccounts = () => {
         conditionsRetrait: row.conditions_retrait || '',
       }));
     },
+    enabled: !!associationId,
   });
 };
 
@@ -215,27 +227,31 @@ const mapDbToCaisseTransaction = (row: any): CaisseTransaction => ({
 });
 
 export const useCaisseTransactions = (caisseType?: CaisseType) => {
+  const { currentAssociation } = useAuth();
+  const associationId = currentAssociation?.id;
+
   return useQuery({
-    queryKey: ['caisse_transactions', caisseType],
+    queryKey: ['caisse_transactions', caisseType, associationId],
     queryFn: async () => {
       let query = supabase
         .from('caisse_transactions')
         .select('*')
         .order('date', { ascending: false });
       
-      if (caisseType) {
-        query = query.eq('caisse_type', caisseType);
-      }
+      if (caisseType) query = query.eq('caisse_type', caisseType);
+      if (associationId) query = query.eq('association_id', associationId);
       
       const { data, error } = await query;
       if (error) throw error;
       return data.map(mapDbToCaisseTransaction);
     },
+    enabled: !!associationId,
   });
 };
 
 export const useAddCaisseTransaction = () => {
   const queryClient = useQueryClient();
+  const { currentAssociation } = useAuth();
   
   return useMutation({
     mutationFn: async (transaction: Omit<CaisseTransaction, 'id'>) => {
@@ -248,13 +264,13 @@ export const useAddCaisseTransaction = () => {
           caisse_type: transaction.caisseType,
           date: transaction.date,
           description: transaction.description || null,
+          association_id: currentAssociation?.id || null,
         })
         .select()
         .single();
       
       if (error) throw error;
       
-      // Update member's individual caisse secours if applicable
       if (transaction.caisseType === 'secours' && transaction.memberId) {
         const { data: memberData } = await supabase
           .from('members')
@@ -275,7 +291,6 @@ export const useAddCaisseTransaction = () => {
         }
       }
       
-      // Update total sanctions if applicable
       if (transaction.caisseType === 'sanctions' && transaction.memberId) {
         const { data: memberData } = await supabase
           .from('members')
@@ -296,11 +311,11 @@ export const useAddCaisseTransaction = () => {
         }
       }
       
-      // Update caisse account total
       const { data: accountData } = await supabase
         .from('caisse_accounts')
         .select('solde_total')
         .eq('type', transaction.caisseType)
+        .eq('association_id', currentAssociation?.id || '')
         .single();
       
       if (accountData) {
@@ -312,7 +327,8 @@ export const useAddCaisseTransaction = () => {
         await supabase
           .from('caisse_accounts')
           .update({ solde_total: newTotal })
-          .eq('type', transaction.caisseType);
+          .eq('type', transaction.caisseType)
+          .eq('association_id', currentAssociation?.id || '');
       }
       
       return mapDbToCaisseTransaction(data);
@@ -330,13 +346,16 @@ export const useAddCaisseTransaction = () => {
 };
 
 export const useCaisseAccounts = () => {
+  const { currentAssociation } = useAuth();
+  const associationId = currentAssociation?.id;
+
   return useQuery({
-    queryKey: ['caisse_accounts'],
+    queryKey: ['caisse_accounts', associationId],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('caisse_accounts')
-        .select('*');
+      let query = supabase.from('caisse_accounts').select('*');
+      if (associationId) query = query.eq('association_id', associationId);
       
+      const { data, error } = await query;
       if (error) throw error;
       return data.map(row => ({
         id: row.id,
@@ -345,5 +364,6 @@ export const useCaisseAccounts = () => {
         description: row.description || '',
       }));
     },
+    enabled: !!associationId,
   });
 };

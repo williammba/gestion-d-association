@@ -26,7 +26,7 @@ export const generatePvPdf = (options: PvPdfOptions) => {
 
   doc.setFontSize(11);
   doc.setFont('helvetica', 'normal');
-  doc.text(`Association AJBA`, pageWidth / 2, y, { align: 'center' });
+  doc.text(`GESACOM - Gestion d'Association Communautaire`, pageWidth / 2, y, { align: 'center' });
   y += 12;
 
   // Separator
@@ -181,7 +181,7 @@ export const generatePvPdf = (options: PvPdfOptions) => {
   y += 8;
   doc.setFontSize(8);
   doc.setTextColor(100, 100, 100);
-  doc.text('Document généré par AJBA Tontine Management', pageWidth / 2, y, { align: 'center' });
+  doc.text('Document généré par GESACOM', pageWidth / 2, y, { align: 'center' });
 
   return doc;
 };
@@ -204,7 +204,7 @@ export const generateDocumentPdf = (options: DocumentPdfOptions) => {
   // Header
   doc.setFontSize(14);
   doc.setFont('helvetica', 'bold');
-  doc.text('ASSOCIATION AJBA', pageWidth / 2, y, { align: 'center' });
+  doc.text('GESACOM', pageWidth / 2, y, { align: 'center' });
   y += 8;
 
   doc.setFontSize(9);
@@ -265,7 +265,7 @@ export const generateDocumentPdf = (options: DocumentPdfOptions) => {
   y += 8;
   doc.setFontSize(8);
   doc.setTextColor(100, 100, 100);
-  doc.text('Document généré par AJBA Tontine Management', pageWidth / 2, y, { align: 'center' });
+  doc.text('Document généré par GESACOM', pageWidth / 2, y, { align: 'center' });
 
   return doc;
 };

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -37,7 +38,8 @@ import {
 import { cn } from '@/lib/utils';
 
 const ProfilPage = () => {
-  const { currentMember, logout, isAdmin, loginType } = useAuth();
+  const { currentMember, logout, isAdmin, loginType, currentAssociation } = useAuth();
+  const navigate = useNavigate();
   const [showAboutModal, setShowAboutModal] = useState(false);
   
   const { data: myTransactions = [] } = useMemberBankTransactions(currentMember?.id || '');
@@ -56,6 +58,7 @@ const ProfilPage = () => {
 
   const handleLogout = () => {
     logout();
+    navigate('/');
   };
 
   return (
@@ -297,18 +300,18 @@ const ProfilPage = () => {
           <div className="space-y-4">
             <div className="text-center">
               <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-3">
-                <span className="text-2xl font-bold text-primary">A</span>
+                <span className="text-2xl font-bold text-primary">G</span>
               </div>
-              <h3 className="font-semibold">AJBA</h3>
+              <h3 className="font-semibold">{currentAssociation?.name || 'GESACOM'}</h3>
               <p className="text-sm text-muted-foreground">
-                Association des Jeunes Bansoa de l'Adamaoua
+                {currentAssociation?.description || 'Gestion d\'Association Communautaire'}
               </p>
             </div>
 
             <div className="text-sm text-muted-foreground space-y-2 text-center">
-              <p>Application de gestion de tontine</p>
-              <p>Ngaoundéré, Cameroun 🇨🇲</p>
-              <p className="text-xs">Version 1.0.0</p>
+              <p>Plateforme GESACOM</p>
+              {currentAssociation?.location && <p>📍 {currentAssociation.location}</p>}
+              <p className="text-xs">Version 2.0.0</p>
             </div>
 
             <div className="cameroon-banner h-2 rounded-full" />

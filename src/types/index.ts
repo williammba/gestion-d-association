@@ -1,4 +1,14 @@
-// Types pour l'application AJBA Tontine Management
+// Types pour la plateforme GESACOM - Gestion d'Association Communautaire
+
+export interface Association {
+  id: string;
+  identifier: string; // Identifiant unique min 8 caractères
+  name: string;
+  description?: string;
+  location?: string;
+  createdBy?: string;
+  createdAt: string;
+}
 
 export type MemberRole = 
   | 'president' 
@@ -14,6 +24,7 @@ export type MemberRole =
 
 export interface Member {
   id: string;
+  associationId?: string;
   firstName: string;
   lastName: string;
   phone: string;
@@ -21,13 +32,14 @@ export interface Member {
   dateNaissance?: string;
   role: MemberRole;
   dateAdhesion: string;
-  positionTontineHebdo: number; // Position dans le cycle (1-25)
+  positionTontineHebdo: number;
   isActive: boolean;
-  pin: string; // Code PIN pour connexion
+  pin: string; // Code PIN: commence par SA, 4-6 caractères
   soldeScolaire: number;
   soldeAnnuelle: number;
-  soldeSecours: number; // Caisse de secours individuelle
-  totalSanctions: number; // Total des sanctions
+  soldeSecours: number;
+  totalSanctions: number;
+  location?: string;
 }
 
 export type TontineType = 'hebdomadaire' | 'presence';
@@ -39,7 +51,7 @@ export interface Tontine {
   montantCotisation: number;
   cycleActuel: number;
   totalCycles: number;
-  prochainBeneficiaire: string; // Member ID
+  prochainBeneficiaire: string;
   totalCollecte: number;
   dateDebut: string;
   isActive: boolean;
@@ -83,7 +95,6 @@ export interface CaisseAccount {
   description: string;
 }
 
-// Emprunt / Loan
 export interface Loan {
   id: string;
   memberId: string;
@@ -96,7 +107,6 @@ export interface Loan {
   isRembourse: boolean;
 }
 
-// Document types
 export type DocumentType = 'statuts' | 'reglement' | 'liste_membres' | 'pv_reunion';
 
 export interface AssociationDocument {
@@ -109,7 +119,6 @@ export interface AssociationDocument {
   uploadedAt: string;
 }
 
-// Transaction récente pour la page d'accueil
 export interface RecentTransaction {
   id: string;
   memberId: string;
@@ -127,12 +136,12 @@ export interface Seance {
   date: string;
   heure: string;
   lieu: string;
-  presidentSeance: string; // Member ID
-  secretaireSeance: string; // Member ID
+  presidentSeance: string;
+  secretaireSeance: string;
   ordreJour: string[];
   status: SeanceStatus;
   presences: SeancePresence[];
-  pvContent?: string; // Procès verbal de la réunion
+  pvContent?: string;
 }
 
 export type PresenceStatus = 'present' | 'absent' | 'excuse';
@@ -168,11 +177,17 @@ export interface TontinePayment {
 export interface AuthState {
   isAuthenticated: boolean;
   currentMember: Member | null;
-  isAdmin: boolean; // Président ou Secrétaire
+  isAdmin: boolean;
   loginType: 'admin' | 'member' | null;
+  currentAssociation: Association | null;
 }
 
-// Génération de PIN
+// Génération de PIN (commence par SA, 4-6 caractères)
 export const generatePin = (): string => {
-  return Math.floor(1000 + Math.random() * 9000).toString();
+  const length = 2 + Math.floor(Math.random() * 3); // 2, 3, or 4 digits after SA
+  let digits = '';
+  for (let i = 0; i < length; i++) {
+    digits += Math.floor(Math.random() * 10).toString();
+  }
+  return 'SA' + digits;
 };

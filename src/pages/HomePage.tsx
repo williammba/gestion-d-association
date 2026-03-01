@@ -36,7 +36,7 @@ import { useNavigate } from 'react-router-dom';
 
 const HomePage = () => {
   const navigate = useNavigate();
-  const { isAdmin, currentMember } = useAuth();
+  const { isAdmin, currentMember, currentAssociation } = useAuth();
   const { data: members = [] } = useMembers();
   const { data: bankAccounts = [] } = useBankAccounts();
   const { data: bankTransactions = [] } = useBankTransactions();
@@ -105,27 +105,32 @@ const HomePage = () => {
       <div className="bg-primary">
         {/* Top bar */}
         <div className="px-4 pt-4 pb-2">
-          <h1 className="text-lg font-bold text-primary-foreground">AJBA</h1>
+          <h1 className="text-lg font-bold text-primary-foreground">
+            {currentAssociation?.name || 'GESACOM'}
+          </h1>
         </div>
-        
-        {/* Cameroon flag stripe */}
-        <div className="cameroon-banner h-3" />
         
         {/* Hero section */}
         <div className="px-4 pt-8 pb-12 text-center">
           <div className="h-20 w-20 rounded-full bg-primary-foreground/20 flex items-center justify-center mx-auto mb-4">
             <Users className="h-10 w-10 text-primary-foreground" />
           </div>
-          <h2 className="text-2xl font-bold text-primary-foreground mb-1">AJBA</h2>
-          <p className="text-primary-foreground/80 text-sm mb-4">
-            Association des Jeunes Bansoa<br />de l'Adamaoua
-          </p>
-          <Badge 
-            className="bg-primary-foreground/20 text-primary-foreground border-0 px-4 py-1.5"
-          >
-            <MapPin className="h-3 w-3 mr-1" />
-            Ngaoundéré, Cameroun
-          </Badge>
+          <h2 className="text-2xl font-bold text-primary-foreground mb-1">
+            {currentAssociation?.name || 'Association'}
+          </h2>
+          {currentAssociation?.description && (
+            <p className="text-primary-foreground/80 text-sm mb-4">
+              {currentAssociation.description}
+            </p>
+          )}
+          {currentAssociation?.location && (
+            <Badge 
+              className="bg-primary-foreground/20 text-primary-foreground border-0 px-4 py-1.5"
+            >
+              <MapPin className="h-3 w-3 mr-1" />
+              {currentAssociation.location}
+            </Badge>
+          )}
         </div>
       </div>
 

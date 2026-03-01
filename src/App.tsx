@@ -2,7 +2,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { AssociationProvider } from "@/contexts/AssociationContext";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
 import HomePage from "./pages/HomePage";
@@ -13,12 +14,14 @@ import SeancesPage from "./pages/SeancesPage";
 import ProfilPage from "./pages/ProfilPage";
 import ParametresPage from "./pages/ParametresPage";
 import DocumentsPage from "./pages/DocumentsPage";
+import LandingPage from "./pages/LandingPage";
 import LoginPage from "./pages/LoginPage";
+import CreateAssociationPage from "./pages/CreateAssociationPage";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
 
-const ProtectedRoutes = () => {
+const AssociationApp = () => {
   const { isAuthenticated } = useAuth();
 
   if (!isAuthenticated) {
@@ -48,9 +51,16 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
-        <AuthProvider>
-          <ProtectedRoutes />
-        </AuthProvider>
+        <AssociationProvider>
+          <AuthProvider>
+            <Routes>
+              <Route path="/" element={<LandingPage />} />
+              <Route path="/create" element={<CreateAssociationPage />} />
+              <Route path="/a/:identifier/*" element={<AssociationApp />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </AuthProvider>
+        </AssociationProvider>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>
