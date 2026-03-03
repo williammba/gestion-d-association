@@ -32,13 +32,13 @@ const AssociationApp = () => {
     <AppLayout>
       <Routes>
         <Route path="/" element={<HomePage />} />
-        <Route path="/membres" element={<MembresPage />} />
-        <Route path="/tontines" element={<TontinesPage />} />
-        <Route path="/banques" element={<BanquesFinancesPage />} />
-        <Route path="/seances" element={<SeancesPage />} />
-        <Route path="/profil" element={<ProfilPage />} />
-        <Route path="/parametres" element={<ParametresPage />} />
-        <Route path="/documents" element={<DocumentsPage />} />
+        <Route path="membres" element={<MembresPage />} />
+        <Route path="tontines" element={<TontinesPage />} />
+        <Route path="banques" element={<BanquesFinancesPage />} />
+        <Route path="seances" element={<SeancesPage />} />
+        <Route path="profil" element={<ProfilPage />} />
+        <Route path="parametres" element={<ParametresPage />} />
+        <Route path="documents" element={<DocumentsPage />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </AppLayout>
