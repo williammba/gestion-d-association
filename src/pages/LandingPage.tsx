@@ -3,20 +3,20 @@ import { useNavigate } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
 import { useAssociation } from '@/contexts/AssociationContext';
 import { 
   Users, 
   Building2, 
-  Plus, 
   Search, 
   ArrowRight,
   Shield,
   Wallet,
-  Calendar,
-  FileText
+  Heart,
+  TrendingUp,
+  CalendarDays,
+  DollarSign
 } from 'lucide-react';
-import { toast } from 'sonner';
+import heroBg from '@/assets/hero-bg.jpg';
 
 const LandingPage = () => {
   const navigate = useNavigate();
@@ -50,40 +50,65 @@ const LandingPage = () => {
   };
 
   const features = [
-    { icon: Users, label: 'Gestion des membres', desc: 'Ajout, rôles, profils' },
-    { icon: Wallet, label: 'Tontines & Finances', desc: 'Épargnes, emprunts, caisses' },
-    { icon: Calendar, label: 'Séances & Présences', desc: 'Réunions, PV, feuilles' },
-    { icon: FileText, label: 'Documents PDF', desc: 'Statuts, PV, rapports' },
+    { 
+      icon: Users, 
+      label: 'Gestion des Membres', 
+      desc: 'Gérez facilement tous les membres de votre association avec un système complet de profils et de statuts.' 
+    },
+    { 
+      icon: DollarSign, 
+      label: 'Tontines & Cotisations', 
+      desc: 'Suivez les cotisations, gérez les tontines et assurez une transparence financière totale.' 
+    },
+    { 
+      icon: Heart, 
+      label: 'Aides Sociales', 
+      desc: 'Organisez et distribuez les aides sociales pour les événements importants (mariages, naissances).' 
+    },
+    { 
+      icon: Shield, 
+      label: 'Fonds de Secours', 
+      desc: 'Gérez les fonds d\'urgence pour soutenir les membres en cas de décès, maladie ou urgence.' 
+    },
+    { 
+      icon: TrendingUp, 
+      label: 'Emprunts & Remboursements', 
+      desc: 'Système complet de gestion des prêts avec suivi des remboursements et calcul des intérêts.' 
+    },
+    { 
+      icon: CalendarDays, 
+      label: 'Réunions & Procès-verbaux', 
+      desc: 'Planifiez les réunions et conservez un historique complet des procès-verbaux.' 
+    },
   ];
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Hero Section */}
-      <div className="bg-primary relative overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-br from-primary to-primary/80" />
-        <div className="relative px-6 pt-12 pb-16 text-center">
-          <div className="h-20 w-20 rounded-2xl bg-primary-foreground/20 flex items-center justify-center mx-auto mb-4 backdrop-blur-sm">
-            <Building2 className="h-10 w-10 text-primary-foreground" />
-          </div>
-          <h1 className="text-3xl font-extrabold text-primary-foreground tracking-tight">
-            GESACOM
+      {/* Hero Section with background image */}
+      <section 
+        className="relative min-h-[420px] flex items-center justify-center text-center"
+        style={{ backgroundImage: `url(${heroBg})`, backgroundSize: 'cover', backgroundPosition: 'center' }}
+      >
+        <div className="absolute inset-0 bg-foreground/60" />
+        <div className="relative z-10 px-6 py-16 max-w-2xl mx-auto">
+          <h1 className="text-4xl md:text-5xl font-extrabold text-primary-foreground leading-tight">
+            Gestion d'Association{' '}
+            <span className="text-secondary">Communautaire</span>
           </h1>
-          <p className="text-primary-foreground/80 text-sm mt-2 max-w-xs mx-auto">
-            Gestion d'Association Communautaire
-          </p>
-          <p className="text-primary-foreground/60 text-xs mt-1">
-            Plateforme de gestion pour associations et tontines
+          <p className="text-primary-foreground/80 text-base md:text-lg mt-4 max-w-lg mx-auto">
+            Plateforme moderne de gestion communautaire pour renforcer la solidarité et l'entraide au sein de votre communauté
           </p>
         </div>
-      </div>
+      </section>
 
-      <div className="px-6 -mt-8 space-y-6 pb-12">
-        {/* Rejoindre une association */}
+      {/* Rejoindre / Créer Section */}
+      <section className="max-w-4xl mx-auto px-6 -mt-10 relative z-20 grid md:grid-cols-2 gap-6">
+        {/* Rejoindre */}
         <Card className="shadow-lg">
-          <CardContent className="p-5">
+          <CardContent className="p-6">
             <div className="flex items-center gap-2 mb-4">
               <Search className="h-5 w-5 text-primary" />
-              <h2 className="font-semibold text-foreground">Rejoindre une association</h2>
+              <h2 className="font-semibold text-lg text-foreground">Rejoindre une association</h2>
             </div>
             <p className="text-sm text-muted-foreground mb-4">
               Entrez l'identifiant de votre association pour vous connecter
@@ -114,12 +139,12 @@ const LandingPage = () => {
           </CardContent>
         </Card>
 
-        {/* Créer une association */}
-        <Card className="border-primary/20">
-          <CardContent className="p-5">
-            <div className="flex items-center gap-2 mb-3">
-              <Plus className="h-5 w-5 text-primary" />
-              <h2 className="font-semibold text-foreground">Créer une association</h2>
+        {/* Créer */}
+        <Card className="shadow-lg border-primary/20">
+          <CardContent className="p-6">
+            <div className="flex items-center gap-2 mb-4">
+              <Building2 className="h-5 w-5 text-primary" />
+              <h2 className="font-semibold text-lg text-foreground">Créer une association</h2>
             </div>
             <p className="text-sm text-muted-foreground mb-4">
               Créez votre association communautaire et commencez à gérer vos membres et finances
@@ -134,41 +159,61 @@ const LandingPage = () => {
             </Button>
           </CardContent>
         </Card>
+      </section>
 
-        {/* Fonctionnalités */}
-        <div>
-          <h3 className="text-sm font-semibold text-muted-foreground mb-3 uppercase tracking-wider">
-            Fonctionnalités
-          </h3>
-          <div className="grid grid-cols-2 gap-3">
-            {features.map((feature, idx) => {
-              const Icon = feature.icon;
-              return (
-                <Card key={idx} className="bg-card">
-                  <CardContent className="p-4">
-                    <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center mb-3">
-                      <Icon className="h-5 w-5 text-primary" />
-                    </div>
-                    <p className="text-sm font-medium text-foreground">{feature.label}</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">{feature.desc}</p>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Footer */}
-        <div className="text-center pt-4">
-          <Badge variant="secondary" className="text-xs">
-            <Shield className="h-3 w-3 mr-1" />
-            Données sécurisées
-          </Badge>
-          <p className="text-xs text-muted-foreground mt-3">
-            GESACOM © 2026 — Gestion d'Association Communautaire
+      {/* Fonctionnalités Section */}
+      <section className="max-w-4xl mx-auto px-6 py-16">
+        <div className="text-center mb-10">
+          <h2 className="text-3xl md:text-4xl font-extrabold text-foreground">
+            Fonctionnalités <span className="text-primary">Complètes</span>
+          </h2>
+          <p className="text-muted-foreground mt-3 max-w-md mx-auto">
+            Tout ce dont vous avez besoin pour gérer efficacement votre association
           </p>
         </div>
-      </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+          {features.map((feature, idx) => {
+            const Icon = feature.icon;
+            return (
+              <Card key={idx} className="bg-card hover:shadow-md transition-shadow">
+                <CardContent className="p-6">
+                  <div className="h-12 w-12 rounded-xl bg-primary flex items-center justify-center mb-4">
+                    <Icon className="h-6 w-6 text-primary-foreground" />
+                  </div>
+                  <h3 className="text-lg font-bold text-foreground mb-2">{feature.label}</h3>
+                  <p className="text-sm text-muted-foreground leading-relaxed">{feature.desc}</p>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* CTA Section */}
+      <section className="bg-primary py-16">
+        <div className="max-w-2xl mx-auto text-center px-6">
+          <h2 className="text-3xl md:text-4xl font-extrabold text-primary-foreground mb-4">
+            Rejoignez Notre Communauté
+          </h2>
+          <p className="text-primary-foreground/80 mb-8">
+            Ensemble, nous sommes plus forts. Commencez dès aujourd'hui à gérer votre association de manière moderne et efficace.
+          </p>
+          <Button 
+            size="lg"
+            className="bg-secondary text-secondary-foreground hover:bg-secondary/90 font-semibold px-8"
+            onClick={() => navigate('/create')}
+          >
+            Créer un Compte
+          </Button>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="bg-foreground py-6">
+        <p className="text-center text-sm text-primary-foreground/60">
+          © 2026 GESACOM — Gestion d'Association Communautaire. Tous droits réservés.
+        </p>
+      </footer>
     </div>
   );
 };
