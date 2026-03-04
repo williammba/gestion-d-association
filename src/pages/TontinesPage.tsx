@@ -62,11 +62,11 @@ const TontinesPage = () => {
     .sort((a, b) => a.positionTontineHebdo - b.positionTontineHebdo)
     .map(m => ({
       ...m,
-      status: m.positionTontineHebdo < (currentTontine?.cycleActuel || 0) 
-        ? 'passed' 
+      tontineStatus: m.positionTontineHebdo < (currentTontine?.cycleActuel || 0) 
+        ? 'passed' as const
         : m.positionTontineHebdo === (currentTontine?.cycleActuel || 0)
-          ? 'current'
-          : 'upcoming'
+          ? 'current' as const
+          : 'upcoming' as const
     }));
 
   const currentWeekPayments = tontinePayments.filter(
