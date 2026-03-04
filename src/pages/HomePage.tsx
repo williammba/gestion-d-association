@@ -30,7 +30,9 @@ import {
   CircleDollarSign,
   MoreHorizontal,
   Building2,
-  Lock
+  Lock,
+  BookOpen,
+  Settings
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
@@ -46,17 +48,13 @@ const HomePage = () => {
   const activeMembers = members.filter(m => m.isActive).length;
   const prochaineSeance = seances.find(s => s.status === 'planifiee');
   
-  // Calcul de la caisse totale
   const totalCaisse = bankAccounts.reduce((acc, b) => acc + b.soldeTotal, 0);
-  
   const banqueScolaire = bankAccounts.find(b => b.type === 'scolaire');
 
-  // Bureau exécutif
   const bureauMembers = members.filter(m => 
     ['president', 'vice-president', 'secretaire', 'tresorier', 'commissaire', 'commissaire-adjoint'].includes(m.role)
   ).slice(0, 6);
 
-  // Ordre du jour de la prochaine séance
   const ordreJourItems = [
     { icon: FileText, label: 'Lecture du compte-rendu' },
     { icon: Users, label: 'Tontine de présence' },
@@ -67,16 +65,13 @@ const HomePage = () => {
     { icon: MoreHorizontal, label: 'Divers' },
   ];
 
-  // Transactions récentes avec gestion de la visibilité
   const recentTransactions = bankTransactions.slice(0, 5);
 
-  // Helper pour icône de transaction
   const getTransactionIcon = (bankType: string) => {
     if (bankType === 'scolaire') return { icon: GraduationCap, color: 'bg-blue-100 text-blue-600' };
     return { icon: Landmark, color: 'bg-green-100 text-green-600' };
   };
 
-  // Helper pour icône nouvelle famille
   const getNouvelleIcon = (type: string) => {
     switch (type) {
       case 'naissance': return { icon: Baby, color: 'text-primary', bgColor: 'bg-primary/10', borderColor: 'border-l-primary' };
@@ -94,23 +89,32 @@ const HomePage = () => {
     return { day, month };
   };
 
-  // Fonction pour vérifier si le montant doit être visible
   const canViewAmount = (memberId: string) => {
     return isAdmin || memberId === currentMember?.id;
   };
+
+  // Quick access menu items
+  const quickAccessItems = [
+    { icon: Users, label: 'Membres', path: 'membres', color: 'bg-primary/10 text-primary' },
+    { icon: Wallet, label: 'Tontines', path: 'tontines', color: 'bg-secondary/20 text-secondary-foreground' },
+    { icon: Landmark, label: 'Banques', path: 'banques', color: 'bg-blue-100 text-blue-600' },
+    { icon: Calendar, label: 'Séances', path: 'seances', color: 'bg-purple-100 text-purple-600' },
+    { icon: Heart, label: 'Famille', path: 'documents', color: 'bg-pink-100 text-pink-600' },
+    { icon: FileText, label: 'Documents', path: 'documents', color: 'bg-orange-100 text-orange-600' },
+    ...(isAdmin ? [{ icon: Settings, label: 'Paramètres', path: 'parametres', color: 'bg-gray-100 text-gray-600' }] : []),
+    { icon: BookOpen, label: 'Profil', path: 'profil', color: 'bg-teal-100 text-teal-600' },
+  ];
 
   return (
     <div className="min-h-screen pb-20 bg-background">
       {/* Header with green background */}
       <div className="bg-primary">
-        {/* Top bar */}
         <div className="px-4 pt-4 pb-2">
           <h1 className="text-lg font-bold text-primary-foreground">
             {currentAssociation?.name || 'GESACOM'}
           </h1>
         </div>
         
-        {/* Hero section */}
         <div className="px-4 pt-8 pb-12 text-center">
           <div className="h-20 w-20 rounded-full bg-primary-foreground/20 flex items-center justify-center mx-auto mb-4">
             <Users className="h-10 w-10 text-primary-foreground" />
@@ -134,10 +138,35 @@ const HomePage = () => {
         </div>
       </div>
 
-      {/* Stats Cards */}
+      {/* Quick Access Grid */}
       <div className="px-4 -mt-6">
+        <Card className="shadow-md">
+          <CardContent className="p-4">
+            <h3 className="text-sm font-semibold text-foreground mb-3">Accès rapide</h3>
+            <div className="grid grid-cols-4 gap-3">
+              {quickAccessItems.map((item, idx) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={idx}
+                    onClick={() => navigate(item.path)}
+                    className="flex flex-col items-center gap-1.5 p-2 rounded-lg hover:bg-muted transition-colors"
+                  >
+                    <div className={`h-10 w-10 rounded-xl ${item.color} flex items-center justify-center`}>
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <span className="text-[10px] font-medium text-foreground">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Stats Cards */}
+      <div className="px-4 mt-4">
         <div className="grid grid-cols-4 gap-2">
-          {/* Membres */}
           <Card className="bg-card shadow-sm">
             <CardContent className="p-3 text-center">
               <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center mx-auto mb-2">
@@ -145,11 +174,10 @@ const HomePage = () => {
               </div>
               <p className="text-xs text-muted-foreground">Membres</p>
               <p className="text-xl font-bold text-primary">{totalMembers}</p>
-              <p className="text-[10px] text-muted-foreground">{activeMembers} à jour</p>
+              <p className="text-[10px] text-muted-foreground">{activeMembers} actifs</p>
             </CardContent>
           </Card>
 
-          {/* Caisse Totale */}
           <Card className="bg-card shadow-sm">
             <CardContent className="p-3 text-center">
               <div className="h-10 w-10 rounded-xl bg-yellow-100 flex items-center justify-center mx-auto mb-2">
@@ -160,7 +188,6 @@ const HomePage = () => {
             </CardContent>
           </Card>
 
-          {/* Tontine Hebdo */}
           <Card className="bg-card shadow-sm">
             <CardContent className="p-3 text-center">
               <div className="h-10 w-10 rounded-xl bg-accent/20 flex items-center justify-center mx-auto mb-2">
@@ -174,7 +201,6 @@ const HomePage = () => {
             </CardContent>
           </Card>
 
-          {/* Banque Scolaire */}
           <Card className="bg-card shadow-sm">
             <CardContent className="p-3 text-center">
               <div className="h-10 w-10 rounded-xl bg-blue-100 flex items-center justify-center mx-auto mb-2">
@@ -199,7 +225,7 @@ const HomePage = () => {
                 <h2 className="text-base font-semibold text-foreground">Prochaine Séance</h2>
               </div>
               <button 
-                onClick={() => navigate('/seances')}
+                onClick={() => navigate('seances')}
                 className="text-sm text-primary font-medium flex items-center gap-1"
               >
                 Voir tout <ChevronRight className="h-4 w-4" />
@@ -209,7 +235,6 @@ const HomePage = () => {
             <Card className="bg-card">
               <CardContent className="p-4">
                 <div className="flex gap-4">
-                  {/* Date badge */}
                   <div className="flex-shrink-0 bg-primary text-primary-foreground rounded-lg w-14 h-14 flex flex-col items-center justify-center">
                     <span className="text-xl font-bold leading-none">
                       {getDateParts(prochaineSeance.date).day}
@@ -273,7 +298,7 @@ const HomePage = () => {
               <h2 className="text-base font-semibold text-foreground">Bureau Exécutif</h2>
             </div>
             <button 
-              onClick={() => navigate('/membres')}
+              onClick={() => navigate('membres')}
               className="text-sm text-primary font-medium flex items-center gap-1"
             >
               Tous les membres <ChevronRight className="h-4 w-4" />
@@ -313,7 +338,7 @@ const HomePage = () => {
               <h2 className="text-base font-semibold text-foreground">Transactions Récentes</h2>
             </div>
             <button 
-              onClick={() => navigate('/banques')}
+              onClick={() => navigate('banques')}
               className="text-sm text-primary font-medium flex items-center gap-1"
             >
               Voir tout <ChevronRight className="h-4 w-4" />
@@ -431,7 +456,7 @@ const HomePage = () => {
         <section>
           <Card 
             className="bg-card cursor-pointer hover:shadow-md transition-shadow"
-            onClick={() => navigate('/documents')}
+            onClick={() => navigate('documents')}
           >
             <CardContent className="p-4">
               <div className="flex items-center justify-between">

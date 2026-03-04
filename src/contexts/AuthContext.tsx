@@ -7,6 +7,7 @@ interface AuthContextType extends AuthState {
   login: (phone: string, pin: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => void;
   isAdminUser: () => boolean;
+  updateCurrentMember: (updates: Partial<Member>) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -27,7 +28,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       return { success: false, error: 'Aucune association sélectionnée' };
     }
 
-    // Member login (phone + PIN) within current association
     const cleanPhone = phone.replace(/\s/g, '');
     
     const { data: allMembers, error } = await supabase
@@ -80,13 +80,23 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return authState.isAdmin;
   };
 
+  const updateCurrentMember = (updates: Partial<Member>) => {
+    if (authState.currentMember) {
+      setAuthState(prev => ({
+        ...prev,
+        currentMember: { ...prev.currentMember!, ...updates },
+      }));
+    }
+  };
+
   return (
     <AuthContext.Provider 
       value={{ 
         ...authState, 
         login, 
         logout, 
-        isAdminUser, 
+        isAdminUser,
+        updateCurrentMember,
       }}
     >
       {children}
@@ -120,4 +130,6 @@ const mapDbToMember = (row: any): Member => ({
   soldeAnnuelle: Number(row.solde_annuelle) || 0,
   soldeSecours: Number(row.solde_secours) || 0,
   totalSanctions: Number(row.total_sanctions) || 0,
+  location: row.location || undefined,
+  status: row.status || 'actif',
 });

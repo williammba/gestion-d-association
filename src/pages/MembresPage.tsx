@@ -17,7 +17,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useMembers } from '@/hooks/useMembers';
 import { useMemberBankTransactions } from '@/hooks/useTransactions';
 import { useMemberLoans } from '@/hooks/useLoans';
-import { Member } from '@/types';
+import { Member, MemberStatus, getStatusLabel, getStatusColor } from '@/types';
 import { 
   getRoleLabel, 
   formatDate, 
@@ -36,7 +36,9 @@ import {
   ArrowUpRight,
   Heart,
   AlertTriangle,
-  Lock
+  Lock,
+  MapPin,
+  Filter
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -45,20 +47,29 @@ const MembresPage = () => {
   const { data: members = [] } = useMembers();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
+  const [statusFilter, setStatusFilter] = useState<MemberStatus | 'all'>('all');
 
   const filteredMembers = members.filter(member => {
     const fullName = `${member.firstName} ${member.lastName}`.toLowerCase();
-    return fullName.includes(searchQuery.toLowerCase());
+    const matchesSearch = fullName.includes(searchQuery.toLowerCase());
+    const matchesStatus = statusFilter === 'all' || member.status === statusFilter;
+    return matchesSearch && matchesStatus;
   });
 
-  // Grouper par rôle
   const bureauMembers = filteredMembers.filter(m => 
     ['president', 'vice-president', 'tresorier', 'tresorier-adjoint', 'secretaire', 'secretaire-adjoint', 'commissaire', 'commissaire-adjoint', 'senseur', 'vice-senseur'].includes(m.role)
   );
   const regularMembers = filteredMembers.filter(m => m.role === 'membre');
 
-  // Vérifie si l'utilisateur peut voir les détails complets
   const canViewFullDetails = isAdmin || selectedMember?.id === currentMember?.id;
+
+  const statusCounts = {
+    all: members.length,
+    actif: members.filter(m => m.status === 'actif').length,
+    inactif: members.filter(m => m.status === 'inactif').length,
+    demissionnaire: members.filter(m => m.status === 'demissionnaire').length,
+    decede: members.filter(m => m.status === 'decede').length,
+  };
 
   return (
     <div className="min-h-screen pb-20">
@@ -77,15 +88,22 @@ const MembresPage = () => {
       </div>
 
       <div className="px-4 py-4 space-y-6">
-        {/* Stats rapides */}
-        <div className="flex gap-3">
-          <Badge variant="secondary" className="py-1.5">
-            <Users className="h-3.5 w-3.5 mr-1" />
-            {members.length} membres
-          </Badge>
-          <Badge variant="outline" className="py-1.5">
-            {members.filter(m => m.isActive).length} actifs
-          </Badge>
+        {/* Stats + Filtres de statut */}
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {(['all', 'actif', 'inactif', 'demissionnaire', 'decede'] as const).map(status => (
+            <Button
+              key={status}
+              variant={statusFilter === status ? 'default' : 'outline'}
+              size="sm"
+              className="flex-shrink-0 text-xs"
+              onClick={() => setStatusFilter(status)}
+            >
+              {status === 'all' ? 'Tous' : getStatusLabel(status as MemberStatus)}
+              <Badge variant="secondary" className="ml-1.5 text-[10px] px-1.5 py-0">
+                {statusCounts[status]}
+              </Badge>
+            </Button>
+          ))}
         </div>
 
         {/* Bureau */}
@@ -145,9 +163,14 @@ const MembresPage = () => {
                     <span className="block">
                       {selectedMember.firstName} {selectedMember.lastName}
                     </span>
-                    <Badge className="mt-1 text-xs">
-                      {getRoleLabel(selectedMember.role)}
-                    </Badge>
+                    <div className="flex items-center gap-2 mt-1">
+                      <Badge className="text-xs">
+                        {getRoleLabel(selectedMember.role)}
+                      </Badge>
+                      <Badge className={cn("text-xs border-0", getStatusColor(selectedMember.status))}>
+                        {getStatusLabel(selectedMember.status)}
+                      </Badge>
+                    </div>
                   </div>
                 </>
               )}
@@ -156,7 +179,7 @@ const MembresPage = () => {
 
           {selectedMember && (
             <div className="space-y-4">
-              {/* Informations de base (visibles par tous) */}
+              {/* Informations de base */}
               <div className="space-y-3">
                 <div className="flex items-center gap-3 text-sm">
                   <Phone className="h-4 w-4 text-muted-foreground" />
@@ -166,6 +189,12 @@ const MembresPage = () => {
                   <div className="flex items-center gap-3 text-sm">
                     <Mail className="h-4 w-4 text-muted-foreground" />
                     <span>{selectedMember.email}</span>
+                  </div>
+                )}
+                {selectedMember.location && (
+                  <div className="flex items-center gap-3 text-sm">
+                    <MapPin className="h-4 w-4 text-muted-foreground" />
+                    <span>{selectedMember.location}</span>
                   </div>
                 )}
                 <div className="flex items-center gap-3 text-sm">
@@ -178,7 +207,7 @@ const MembresPage = () => {
                 </div>
               </div>
 
-              {/* Informations financières (Admin uniquement) */}
+              {/* Informations financières */}
               {canViewFullDetails ? (
                 <>
                   <div className="border-t pt-4">
@@ -244,12 +273,16 @@ const MemberTransactionHistory = ({ memberId }: { memberId: string }) => {
   const { data: transactions = [] } = useMemberBankTransactions(memberId);
   const { data: loans = [] } = useMemberLoans(memberId);
 
-  const recentTransactions = transactions.slice(0, 5);
+  // Filter to last 12 months
+  const twelveMonthsAgo = new Date();
+  twelveMonthsAgo.setMonth(twelveMonthsAgo.getMonth() - 12);
+  const cutoff = twelveMonthsAgo.toISOString().split('T')[0];
+
+  const recentTransactions = transactions.filter(tx => tx.date >= cutoff).slice(0, 10);
   const activeLoans = loans.filter(l => !l.isRembourse);
 
   return (
     <div className="space-y-4">
-      {/* Emprunts en cours */}
       {activeLoans.length > 0 && (
         <div>
           <h4 className="font-medium mb-2 flex items-center gap-2">
@@ -280,11 +313,10 @@ const MemberTransactionHistory = ({ memberId }: { memberId: string }) => {
         </div>
       )}
 
-      {/* Transactions récentes */}
       <div>
         <h4 className="font-medium mb-2 flex items-center gap-2">
           <Wallet className="h-4 w-4 text-primary" />
-          Transactions récentes
+          Transactions (12 mois)
         </h4>
         {recentTransactions.length > 0 ? (
           <div className="space-y-1">
