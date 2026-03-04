@@ -274,13 +274,13 @@ const TontinesPage = () => {
                           key={member.id}
                           className={`flex items-center justify-between p-3 ${
                             idx < ordrePassage.length - 1 ? 'border-b' : ''
-                          } ${member.status === 'current' ? 'bg-primary/5' : ''}`}
+                          } ${member.tontineStatus === 'current' ? 'bg-primary/5' : ''}`}
                         >
                           <div className="flex items-center gap-3">
                             <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
-                              member.status === 'passed' 
+                              member.tontineStatus === 'passed' 
                                 ? 'bg-primary text-primary-foreground' 
-                                : member.status === 'current'
+                                : member.tontineStatus === 'current'
                                   ? 'bg-secondary text-secondary-foreground'
                                   : 'bg-muted text-muted-foreground'
                             }`}>
@@ -291,10 +291,10 @@ const TontinesPage = () => {
                               {member.firstName} {member.lastName}
                             </span>
                           </div>
-                          {member.status === 'passed' && (
+                          {member.tontineStatus === 'passed' && (
                             <Badge variant="secondary" className="text-xs">Reçu</Badge>
                           )}
-                          {member.status === 'current' && (
+                          {member.tontineStatus === 'current' && (
                             <Badge className="text-xs bg-secondary text-secondary-foreground">En cours</Badge>
                           )}
                         </div>
