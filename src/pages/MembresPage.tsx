@@ -52,7 +52,8 @@ const MembresPage = () => {
   const filteredMembers = members.filter(member => {
     const fullName = `${member.firstName} ${member.lastName}`.toLowerCase();
     const matchesSearch = fullName.includes(searchQuery.toLowerCase());
-    const matchesStatus = statusFilter === 'all' || member.status === statusFilter;
+    const memberStatus = member.status || 'actif';
+    const matchesStatus = statusFilter === 'all' || memberStatus === statusFilter;
     return matchesSearch && matchesStatus;
   });
 
@@ -65,7 +66,7 @@ const MembresPage = () => {
 
   const statusCounts = {
     all: members.length,
-    actif: members.filter(m => m.status === 'actif').length,
+    actif: members.filter(m => (m.status || 'actif') === 'actif').length,
     inactif: members.filter(m => m.status === 'inactif').length,
     demissionnaire: members.filter(m => m.status === 'demissionnaire').length,
     decede: members.filter(m => m.status === 'decede').length,

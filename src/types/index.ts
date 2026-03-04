@@ -44,7 +44,7 @@ export interface Member {
   soldeSecours: number;
   totalSanctions: number;
   location?: string;
-  status: MemberStatus;
+  status?: MemberStatus;
 }
 
 export type TontineType = 'hebdomadaire' | 'presence';
@@ -61,7 +61,7 @@ export interface Tontine {
   totalCollecte: number;
   dateDebut: string;
   isActive: boolean;
-  rateType: TontineRateType;
+  rateType?: TontineRateType;
 }
 
 export interface TontineMember {
