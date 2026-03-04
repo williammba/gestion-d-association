@@ -57,7 +57,9 @@ export type Database = {
           id: string
           identifier: string
           location: string | null
+          logo_url: string | null
           name: string
+          primary_color: string | null
           updated_at: string
         }
         Insert: {
@@ -67,7 +69,9 @@ export type Database = {
           id?: string
           identifier: string
           location?: string | null
+          logo_url?: string | null
           name: string
+          primary_color?: string | null
           updated_at?: string
         }
         Update: {
@@ -77,7 +81,9 @@ export type Database = {
           id?: string
           identifier?: string
           location?: string | null
+          logo_url?: string | null
           name?: string
+          primary_color?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -385,6 +391,7 @@ export type Database = {
           id: string
           is_active: boolean
           last_name: string
+          location: string | null
           phone: string
           pin: string
           position_tontine_hebdo: number | null
@@ -392,6 +399,7 @@ export type Database = {
           solde_annuelle: number
           solde_scolaire: number
           solde_secours: number
+          status: Database["public"]["Enums"]["member_status"]
           total_sanctions: number
           updated_at: string
         }
@@ -405,6 +413,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           last_name: string
+          location?: string | null
           phone: string
           pin: string
           position_tontine_hebdo?: number | null
@@ -412,6 +421,7 @@ export type Database = {
           solde_annuelle?: number
           solde_scolaire?: number
           solde_secours?: number
+          status?: Database["public"]["Enums"]["member_status"]
           total_sanctions?: number
           updated_at?: string
         }
@@ -425,6 +435,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           last_name?: string
+          location?: string | null
           phone?: string
           pin?: string
           position_tontine_hebdo?: number | null
@@ -432,6 +443,7 @@ export type Database = {
           solde_annuelle?: number
           solde_scolaire?: number
           solde_secours?: number
+          status?: Database["public"]["Enums"]["member_status"]
           total_sanctions?: number
           updated_at?: string
         }
@@ -653,6 +665,48 @@ export type Database = {
           },
         ]
       }
+      tontine_members: {
+        Row: {
+          created_at: string
+          has_received: boolean
+          id: string
+          member_id: string
+          position: number
+          tontine_id: string
+        }
+        Insert: {
+          created_at?: string
+          has_received?: boolean
+          id?: string
+          member_id: string
+          position?: number
+          tontine_id: string
+        }
+        Update: {
+          created_at?: string
+          has_received?: boolean
+          id?: string
+          member_id?: string
+          position?: number
+          tontine_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tontine_members_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tontine_members_tontine_id_fkey"
+            columns: ["tontine_id"]
+            isOneToOne: false
+            referencedRelation: "tontines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tontine_payments: {
         Row: {
           created_at: string
@@ -712,6 +766,7 @@ export type Database = {
           montant_cotisation: number
           name: string
           prochain_beneficiaire_id: string | null
+          rate_type: string
           total_collecte: number
           total_cycles: number
           type: string
@@ -727,6 +782,7 @@ export type Database = {
           montant_cotisation: number
           name: string
           prochain_beneficiaire_id?: string | null
+          rate_type?: string
           total_collecte?: number
           total_cycles: number
           type: string
@@ -742,6 +798,7 @@ export type Database = {
           montant_cotisation?: number
           name?: string
           prochain_beneficiaire_id?: string | null
+          rate_type?: string
           total_collecte?: number
           total_cycles?: number
           type?: string
@@ -787,6 +844,7 @@ export type Database = {
         | "senseur"
         | "vice-senseur"
         | "membre"
+      member_status: "actif" | "inactif" | "demissionnaire" | "decede"
       presence_status: "present" | "absent" | "excuse"
       seance_status: "planifiee" | "terminee" | "annulee"
       transaction_type:
@@ -938,6 +996,7 @@ export const Constants = {
         "vice-senseur",
         "membre",
       ],
+      member_status: ["actif", "inactif", "demissionnaire", "decede"],
       presence_status: ["present", "absent", "excuse"],
       seance_status: ["planifiee", "terminee", "annulee"],
       transaction_type: [

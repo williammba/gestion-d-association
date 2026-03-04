@@ -27,6 +27,7 @@ export const members: Member[] = [
     soldeAnnuelle: 250000,
     soldeSecours: 50000,
     totalSanctions: 0,
+    status: 'actif',
   },
   {
     id: '2',

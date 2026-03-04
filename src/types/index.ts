@@ -2,12 +2,14 @@
 
 export interface Association {
   id: string;
-  identifier: string; // Identifiant unique min 8 caractères
+  identifier: string;
   name: string;
   description?: string;
   location?: string;
   createdBy?: string;
   createdAt: string;
+  logoUrl?: string;
+  primaryColor?: string;
 }
 
 export type MemberRole = 
@@ -22,6 +24,8 @@ export type MemberRole =
   | 'vice-senseur'
   | 'membre';
 
+export type MemberStatus = 'actif' | 'inactif' | 'demissionnaire' | 'decede';
+
 export interface Member {
   id: string;
   associationId?: string;
@@ -34,15 +38,17 @@ export interface Member {
   dateAdhesion: string;
   positionTontineHebdo: number;
   isActive: boolean;
-  pin: string; // Code PIN: commence par SA, 4-6 caractères
+  pin: string;
   soldeScolaire: number;
   soldeAnnuelle: number;
   soldeSecours: number;
   totalSanctions: number;
   location?: string;
+  status?: MemberStatus;
 }
 
 export type TontineType = 'hebdomadaire' | 'presence';
+export type TontineRateType = 'unique' | 'variable';
 
 export interface Tontine {
   id: string;
@@ -55,6 +61,15 @@ export interface Tontine {
   totalCollecte: number;
   dateDebut: string;
   isActive: boolean;
+  rateType?: TontineRateType;
+}
+
+export interface TontineMember {
+  id: string;
+  tontineId: string;
+  memberId: string;
+  position: number;
+  hasReceived: boolean;
 }
 
 export type BankType = 'scolaire' | 'annuelle';
@@ -184,10 +199,31 @@ export interface AuthState {
 
 // Génération de PIN (commence par SA, 4-6 caractères)
 export const generatePin = (): string => {
-  const length = 2 + Math.floor(Math.random() * 3); // 2, 3, or 4 digits after SA
+  const length = 2 + Math.floor(Math.random() * 3);
   let digits = '';
   for (let i = 0; i < length; i++) {
     digits += Math.floor(Math.random() * 10).toString();
   }
   return 'SA' + digits;
+};
+
+// Status labels
+export const getStatusLabel = (status: MemberStatus): string => {
+  const labels: Record<MemberStatus, string> = {
+    'actif': 'Actif',
+    'inactif': 'Inactif',
+    'demissionnaire': 'Démissionnaire',
+    'decede': 'Décédé',
+  };
+  return labels[status];
+};
+
+export const getStatusColor = (status: MemberStatus): string => {
+  const colors: Record<MemberStatus, string> = {
+    'actif': 'bg-primary/10 text-primary',
+    'inactif': 'bg-muted text-muted-foreground',
+    'demissionnaire': 'bg-secondary/20 text-secondary-foreground',
+    'decede': 'bg-destructive/10 text-destructive',
+  };
+  return colors[status];
 };

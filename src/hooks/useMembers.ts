@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import { Member } from '@/types';
+import { Member, MemberStatus } from '@/types';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -22,6 +22,8 @@ const mapDbToMember = (row: any): Member => ({
   soldeAnnuelle: Number(row.solde_annuelle) || 0,
   soldeSecours: Number(row.solde_secours) || 0,
   totalSanctions: Number(row.total_sanctions) || 0,
+  location: row.location || undefined,
+  status: row.status || 'actif',
 });
 
 // Map Member type to database columns
@@ -41,6 +43,8 @@ const mapMemberToDb = (member: Partial<Member>) => ({
   solde_secours: member.soldeSecours,
   total_sanctions: member.totalSanctions,
   association_id: member.associationId || null,
+  location: member.location || null,
+  status: member.status || 'actif',
 });
 
 export const useMembers = () => {
@@ -134,6 +138,8 @@ export const useUpdateMember = () => {
       if (updates.soldeAnnuelle !== undefined) dbUpdates.solde_annuelle = updates.soldeAnnuelle;
       if (updates.soldeSecours !== undefined) dbUpdates.solde_secours = updates.soldeSecours;
       if (updates.totalSanctions !== undefined) dbUpdates.total_sanctions = updates.totalSanctions;
+      if (updates.location !== undefined) dbUpdates.location = updates.location || null;
+      if (updates.status !== undefined) dbUpdates.status = updates.status;
       
       const { data, error } = await supabase
         .from('members')
@@ -151,6 +157,32 @@ export const useUpdateMember = () => {
     },
     onError: (error: any) => {
       toast.error('Erreur lors de la mise à jour: ' + error.message);
+    },
+  });
+};
+
+export const useUpdateMemberStatus = () => {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: MemberStatus }) => {
+      const isActive = status === 'actif';
+      const { data, error } = await supabase
+        .from('members')
+        .update({ status, is_active: isActive } as any)
+        .eq('id', id)
+        .select()
+        .single();
+      
+      if (error) throw error;
+      return mapDbToMember(data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['members'] });
+      toast.success('Statut du membre mis à jour');
+    },
+    onError: (error: any) => {
+      toast.error('Erreur: ' + error.message);
     },
   });
 };
@@ -182,7 +214,6 @@ export const useRegeneratePin = () => {
   
   return useMutation({
     mutationFn: async (id: string) => {
-      // Generate PIN starting with SA
       const length = 2 + Math.floor(Math.random() * 3);
       let digits = '';
       for (let i = 0; i < length; i++) {

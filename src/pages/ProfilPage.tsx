@@ -3,15 +3,19 @@ import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { 
   Dialog, 
   DialogContent, 
   DialogHeader, 
   DialogTitle,
-  DialogFooter
+  DialogFooter,
+  DialogDescription
 } from '@/components/ui/dialog';
 import { MemberAvatar } from '@/components/MemberAvatar';
 import { useAuth } from '@/contexts/AuthContext';
+import { useUpdateMember } from '@/hooks/useMembers';
 import { useMemberBankTransactions } from '@/hooks/useTransactions';
 import { useMemberLoans } from '@/hooks/useLoans';
 import { 
@@ -20,6 +24,7 @@ import {
   formatDate,
   formatDateShort
 } from '@/data/mockData';
+import { getStatusLabel, getStatusColor } from '@/types';
 import { 
   User, 
   Phone, 
@@ -33,14 +38,28 @@ import {
   Settings,
   Heart,
   AlertTriangle,
-  CreditCard
+  CreditCard,
+  Edit,
+  Save,
+  MapPin
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
 
 const ProfilPage = () => {
-  const { currentMember, logout, isAdmin, loginType, currentAssociation } = useAuth();
+  const { currentMember, logout, isAdmin, loginType, currentAssociation, updateCurrentMember } = useAuth();
   const navigate = useNavigate();
+  const updateMemberMutation = useUpdateMember();
   const [showAboutModal, setShowAboutModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editPhone, setEditPhone] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editLocation, setEditLocation] = useState('');
+  
+  // Filter transactions to last 12 months
+  const twelveMonthsAgo = new Date();
+  twelveMonthsAgo.setMonth(twelveMonthsAgo.getMonth() - 12);
+  const twelveMonthsAgoStr = twelveMonthsAgo.toISOString().split('T')[0];
   
   const { data: myTransactions = [] } = useMemberBankTransactions(currentMember?.id || '');
   const { data: myLoans = [] } = useMemberLoans(currentMember?.id || '');
@@ -54,11 +73,43 @@ const ProfilPage = () => {
   }
 
   const activeLoans = myLoans.filter(l => !l.isRembourse);
-  const recentTransactions = myTransactions.slice(0, 10);
+  // Show last 12 months of transactions
+  const recentTransactions = myTransactions
+    .filter(tx => tx.date >= twelveMonthsAgoStr)
+    .slice(0, 20);
 
   const handleLogout = () => {
     logout();
     navigate('/');
+  };
+
+  const handleOpenEdit = () => {
+    setEditPhone(currentMember.phone);
+    setEditEmail(currentMember.email || '');
+    setEditLocation(currentMember.location || '');
+    setShowEditModal(true);
+  };
+
+  const handleSaveProfile = async () => {
+    try {
+      await updateMemberMutation.mutateAsync({
+        id: currentMember.id,
+        updates: {
+          phone: editPhone,
+          email: editEmail || undefined,
+          location: editLocation || undefined,
+        }
+      });
+      updateCurrentMember({
+        phone: editPhone,
+        email: editEmail || undefined,
+        location: editLocation || undefined,
+      });
+      setShowEditModal(false);
+      toast.success('Profil mis à jour');
+    } catch {
+      // error handled by mutation
+    }
   };
 
   return (
@@ -67,14 +118,24 @@ const ProfilPage = () => {
       <div className="bg-primary px-4 pt-6 pb-8">
         <div className="flex items-center justify-between mb-4">
           <h1 className="text-xl font-bold text-primary-foreground">Mon Profil</h1>
-          <Button 
-            variant="ghost" 
-            size="icon"
-            className="text-primary-foreground hover:bg-primary-foreground/20"
-            onClick={() => setShowAboutModal(true)}
-          >
-            <Settings className="h-5 w-5" />
-          </Button>
+          <div className="flex gap-2">
+            <Button 
+              variant="ghost" 
+              size="icon"
+              className="text-primary-foreground hover:bg-primary-foreground/20"
+              onClick={handleOpenEdit}
+            >
+              <Edit className="h-5 w-5" />
+            </Button>
+            <Button 
+              variant="ghost" 
+              size="icon"
+              className="text-primary-foreground hover:bg-primary-foreground/20"
+              onClick={() => setShowAboutModal(true)}
+            >
+              <Settings className="h-5 w-5" />
+            </Button>
+          </div>
         </div>
         
         <div className="flex items-center gap-4">
@@ -83,9 +144,12 @@ const ProfilPage = () => {
             <h2 className="text-lg font-semibold text-primary-foreground">
               {currentMember.firstName} {currentMember.lastName}
             </h2>
-            <div className="flex items-center gap-2 mt-1">
+            <div className="flex items-center gap-2 mt-1 flex-wrap">
               <Badge className="bg-primary-foreground/20 text-primary-foreground border-0">
                 {getRoleLabel(currentMember.role)}
+              </Badge>
+              <Badge className={cn("border-0 text-xs", getStatusColor(currentMember.status))}>
+                {getStatusLabel(currentMember.status)}
               </Badge>
               {isAdmin && (
                 <Badge className="bg-accent text-accent-foreground border-0">
@@ -120,6 +184,12 @@ const ProfilPage = () => {
               <div className="flex items-center gap-3 text-sm">
                 <Mail className="h-4 w-4 text-muted-foreground" />
                 <span>{currentMember.email}</span>
+              </div>
+            )}
+            {currentMember.location && (
+              <div className="flex items-center gap-3 text-sm">
+                <MapPin className="h-4 w-4 text-muted-foreground" />
+                <span>{currentMember.location}</span>
               </div>
             )}
             <div className="flex items-center gap-3 text-sm">
@@ -221,12 +291,17 @@ const ProfilPage = () => {
           </Card>
         )}
 
-        {/* Historique transactions */}
+        {/* Historique transactions - 12 mois */}
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm flex items-center gap-2">
-              <Wallet className="h-4 w-4 text-primary" />
-              Mes transactions récentes
+            <CardTitle className="text-sm flex items-center justify-between">
+              <span className="flex items-center gap-2">
+                <Wallet className="h-4 w-4 text-primary" />
+                Mes transactions (12 mois)
+              </span>
+              <Badge variant="secondary" className="text-xs">
+                {recentTransactions.length}
+              </Badge>
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -270,7 +345,7 @@ const ProfilPage = () => {
               </div>
             ) : (
               <p className="text-center text-muted-foreground py-4 text-sm">
-                Aucune transaction
+                Aucune transaction sur les 12 derniers mois
               </p>
             )}
           </CardContent>
@@ -286,6 +361,60 @@ const ProfilPage = () => {
           Se déconnecter
         </Button>
       </div>
+
+      {/* Modal Modifier profil */}
+      <Dialog open={showEditModal} onOpenChange={setShowEditModal}>
+        <DialogContent className="max-w-sm mx-4">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Edit className="h-5 w-5 text-primary" />
+              Modifier mes informations
+            </DialogTitle>
+            <DialogDescription>
+              Mettez à jour votre numéro de téléphone, email ou adresse
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Téléphone</Label>
+              <Input 
+                type="tel"
+                value={editPhone}
+                onChange={(e) => setEditPhone(e.target.value)}
+                placeholder="+237 6XX XXX XXX"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Email (optionnel)</Label>
+              <Input 
+                type="email"
+                value={editEmail}
+                onChange={(e) => setEditEmail(e.target.value)}
+                placeholder="email@example.com"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Adresse / Localisation</Label>
+              <Input 
+                value={editLocation}
+                onChange={(e) => setEditLocation(e.target.value)}
+                placeholder="Quartier, Ville"
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setShowEditModal(false)}>
+              Annuler
+            </Button>
+            <Button onClick={handleSaveProfile} disabled={!editPhone}>
+              <Save className="h-4 w-4 mr-1" />
+              Enregistrer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Modal À propos */}
       <Dialog open={showAboutModal} onOpenChange={setShowAboutModal}>

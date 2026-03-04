@@ -14,7 +14,9 @@ import {
   Heart,
   TrendingUp,
   CalendarDays,
-  DollarSign
+  DollarSign,
+  Edit,
+  UserCog
 } from 'lucide-react';
 import heroBg from '@/assets/hero-bg.jpg';
 
@@ -53,22 +55,22 @@ const LandingPage = () => {
     { 
       icon: Users, 
       label: 'Gestion des Membres', 
-      desc: 'Gérez facilement tous les membres de votre association avec un système complet de profils et de statuts.' 
+      desc: 'Gestion facile de tous les membres avec un système complet de profils et de statuts (actif, inactif, démissionnaire, décédé).' 
     },
     { 
       icon: DollarSign, 
       label: 'Tontines & Cotisations', 
-      desc: 'Suivez les cotisations, gérez les tontines et assurez une transparence financière totale.' 
+      desc: 'Suivez les cotisations, gérez les tontines (taux unique ou variable) et assurez une transparence financière totale.' 
     },
     { 
       icon: Heart, 
-      label: 'Aides Sociales', 
-      desc: 'Organisez et distribuez les aides sociales pour les événements importants (mariages, naissances).' 
+      label: 'Aides Sociales & Nouvelles de Famille', 
+      desc: 'Organisez, gérez et distribuez les aides sociales pour les événements importants (mariages, naissances, etc.).' 
     },
     { 
       icon: Shield, 
       label: 'Fonds de Secours', 
-      desc: 'Gérez les fonds d\'urgence pour soutenir les membres en cas de décès, maladie ou urgence.' 
+      desc: 'Gérez correctement les fonds d\'urgence pour soutenir les membres en cas de décès, maladie ou urgence.' 
     },
     { 
       icon: TrendingUp, 
@@ -78,13 +80,23 @@ const LandingPage = () => {
     { 
       icon: CalendarDays, 
       label: 'Réunions & Procès-verbaux', 
-      desc: 'Planifiez les réunions et conservez un historique complet des procès-verbaux.' 
+      desc: 'Planification et gestion des réunions et conservation des historiques complets des procès-verbaux.' 
+    },
+    { 
+      icon: Edit, 
+      label: 'Mise à jour du profil', 
+      desc: 'Les membres peuvent mettre à jour leurs informations personnelles (téléphone, adresse). Multi-association avec mêmes identifiants.' 
+    },
+    { 
+      icon: UserCog, 
+      label: 'Personnalisation', 
+      desc: 'Les administrateurs peuvent personnaliser l\'application : logo, couleur primaire et configuration avancée.' 
     },
   ];
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Hero Section with background image */}
+      {/* Hero Section */}
       <section 
         className="relative min-h-[420px] flex items-center justify-center text-center"
         style={{ backgroundImage: `url(${heroBg})`, backgroundSize: 'cover', backgroundPosition: 'center' }}
@@ -103,7 +115,6 @@ const LandingPage = () => {
 
       {/* Rejoindre / Créer Section */}
       <section className="max-w-4xl mx-auto px-6 -mt-10 relative z-20 grid md:grid-cols-2 gap-6">
-        {/* Rejoindre */}
         <Card className="shadow-lg">
           <CardContent className="p-6">
             <div className="flex items-center gap-2 mb-4">
@@ -111,11 +122,11 @@ const LandingPage = () => {
               <h2 className="font-semibold text-lg text-foreground">Rejoindre une association</h2>
             </div>
             <p className="text-sm text-muted-foreground mb-4">
-              Entrez l'identifiant de votre association pour vous connecter
+              Entrez l'identifiant de votre association pour vous connecter. Un membre peut être dans plusieurs associations à la fois.
             </p>
             <div className="space-y-3">
               <Input
-                placeholder="Ex: GE0123COM"
+                placeholder="Ex: GESACOM01"
                 value={identifier}
                 onChange={(e) => {
                   setIdentifier(e.target.value.toUpperCase());
@@ -139,7 +150,6 @@ const LandingPage = () => {
           </CardContent>
         </Card>
 
-        {/* Créer */}
         <Card className="shadow-lg border-primary/20">
           <CardContent className="p-6">
             <div className="flex items-center gap-2 mb-4">
