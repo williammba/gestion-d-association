@@ -24,6 +24,8 @@ const mapDbToAssociation = (row: any): Association => ({
   location: row.location || undefined,
   createdBy: row.created_by || undefined,
   createdAt: row.created_at,
+  logoUrl: row.logo_url || undefined,
+  primaryColor: row.primary_color || undefined,
 });
 
 export const AssociationProvider = ({ children }: { children: ReactNode }) => {

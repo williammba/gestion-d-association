@@ -99,7 +99,7 @@ const HomePage = () => {
     { icon: Wallet, label: 'Tontines', path: 'tontines', color: 'bg-secondary/20 text-secondary-foreground' },
     { icon: Landmark, label: 'Banques', path: 'banques', color: 'bg-blue-100 text-blue-600' },
     { icon: Calendar, label: 'Séances', path: 'seances', color: 'bg-purple-100 text-purple-600' },
-    { icon: Heart, label: 'Famille', path: 'documents', color: 'bg-pink-100 text-pink-600' },
+    { icon: Heart, label: 'Famille', path: 'nouvelles-famille', color: 'bg-pink-100 text-pink-600' },
     { icon: FileText, label: 'Documents', path: 'documents', color: 'bg-orange-100 text-orange-600' },
     ...(isAdmin ? [{ icon: Settings, label: 'Paramètres', path: 'parametres', color: 'bg-gray-100 text-gray-600' }] : []),
     { icon: BookOpen, label: 'Profil', path: 'profil', color: 'bg-teal-100 text-teal-600' },
