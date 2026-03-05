@@ -2,469 +2,673 @@ import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-  DialogDescription,
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue
+} from '@/components/ui/select';
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from '@/components/ui/dialog';
 import { SectionHeader } from '@/components/SectionHeader';
 import { MemberAvatar } from '@/components/MemberAvatar';
 import { useAuth } from '@/contexts/AuthContext';
 import { useMembers } from '@/hooks/useMembers';
-import { useTontineMembers, useAddTontineMembers, useShuffleTontinePositions } from '@/hooks/useTontineMembers';
-import { 
-  tontines, 
-  tontinePayments,
-  getMemberById,
-  getMemberFullName,
-  formatCurrency 
-} from '@/data/mockData';
-import { 
-  Wallet, 
-  TrendingUp, 
-  Users, 
-  Calendar,
-  CheckCircle2,
-  Clock,
-  AlertCircle,
-  UserPlus,
-  Shuffle,
-  Plus
+import { useTontines, useCreateTontine, useUpdateTontine, useDeleteTontine } from '@/hooks/useTontines';
+import { useTontineMembers, useAddTontineMembers, useRemoveTontineMember, useShuffleTontinePositions, useUpdateTontineMemberPosition } from '@/hooks/useTontineMembers';
+import { useTontinePayments, useAddTontinePayment, useUpdateTontinePayment, useDeleteTontinePayment } from '@/hooks/useTontinePayments';
+import { formatCurrency, formatDateShort } from '@/data/mockData';
+import { cn } from '@/lib/utils';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
+import {
+  Wallet, TrendingUp, Users, Calendar, CheckCircle2, Clock,
+  UserPlus, Shuffle, Plus, Trash2, Edit, ArrowUp, ArrowDown,
+  ChevronRight, X, Save
 } from 'lucide-react';
 
 const TontinesPage = () => {
   const { isAdmin } = useAuth();
   const { data: allMembers = [] } = useMembers();
-  const [activeTab, setActiveTab] = useState('hebdomadaire');
-  const [showAddMembersModal, setShowAddMembersModal] = useState(false);
+  const { data: tontines = [] } = useTontines();
+  const createTontine = useCreateTontine();
+  const updateTontine = useUpdateTontine();
+  const deleteTontine = useDeleteTontine();
+
+  const [selectedTontineId, setSelectedTontineId] = useState<string | null>(null);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showEditDateFin, setShowEditDateFin] = useState(false);
+  const [showAddMembers, setShowAddMembers] = useState(false);
+  const [showCotisationModal, setShowCotisationModal] = useState(false);
+  const [showBeneficiaireModal, setShowBeneficiaireModal] = useState(false);
+
+  // Create form
+  const [createForm, setCreateForm] = useState({
+    name: '', type: 'hebdomadaire', rateType: 'unique',
+    montantCotisation: '', totalCycles: '', dateDebut: '', dateFin: '',
+  });
+
+  // Edit date fin
+  const [editDateFin, setEditDateFin] = useState('');
+
+  // Add members
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
-  const [currentTontineId, setCurrentTontineId] = useState('');
 
-  const tontineHebdo = tontines.find(t => t.type === 'hebdomadaire');
-  const tontinePresence = tontines.find(t => t.type === 'presence');
+  // Cotisation
+  const [cotisationMemberId, setCotisationMemberId] = useState('');
+  const [cotisationMontant, setCotisationMontant] = useState('');
+  const [cotisationSemaine, setCotisationSemaine] = useState('');
 
-  const currentTontine = activeTab === 'hebdomadaire' ? tontineHebdo : tontinePresence;
+  // Beneficiaire
+  const [beneficiaireId, setBeneficiaireId] = useState('');
+  const [beneficiaireDate, setBeneficiaireDate] = useState('');
 
-  const { data: tontineMembers = [] } = useTontineMembers(currentTontineId || currentTontine?.id || '');
-  const addTontineMembers = useAddTontineMembers();
+  const selectedTontine = tontines.find(t => t.id === selectedTontineId);
+  const { data: tontineMembers = [] } = useTontineMembers(selectedTontineId || '');
+  const { data: payments = [] } = useTontinePayments(selectedTontineId || '');
+  const addMembers = useAddTontineMembers();
+  const removeMember = useRemoveTontineMember();
   const shufflePositions = useShuffleTontinePositions();
+  const updatePosition = useUpdateTontineMemberPosition();
+  const addPayment = useAddTontinePayment();
+  const updatePayment = useUpdateTontinePayment();
+  const deletePayment = useDeleteTontinePayment();
 
-  // Use mock data members for display since tontine_members may be empty
-  const members = allMembers.length > 0 ? allMembers : [];
-
-  const ordrePassage = members
-    .sort((a, b) => a.positionTontineHebdo - b.positionTontineHebdo)
-    .map(m => ({
-      ...m,
-      tontineStatus: m.positionTontineHebdo < (currentTontine?.cycleActuel || 0) 
-        ? 'passed' as const
-        : m.positionTontineHebdo === (currentTontine?.cycleActuel || 0)
-          ? 'current' as const
-          : 'upcoming' as const
-    }));
-
-  const currentWeekPayments = tontinePayments.filter(
-    p => p.tontineId === 't1' && p.semaine === (tontineHebdo?.cycleActuel || 0)
-  );
-
+  const activeMembers = allMembers.filter(m => m.status === 'actif');
   const existingMemberIds = tontineMembers.map(tm => tm.memberId);
-  const availableMembers = allMembers.filter(m => !existingMemberIds.includes(m.id) && m.status === 'actif');
+  const availableMembers = activeMembers.filter(m => !existingMemberIds.includes(m.id));
 
-  const handleOpenAddMembers = (tontineId: string) => {
-    setCurrentTontineId(tontineId);
-    setSelectedMemberIds([]);
-    setShowAddMembersModal(true);
+  // Sort tontine members: received first (by date_reception desc), then by position
+  const sortedTontineMembers = [...tontineMembers].sort((a, b) => {
+    if (a.hasReceived && !b.hasReceived) return -1;
+    if (!a.hasReceived && b.hasReceived) return 1;
+    return a.position - b.position;
+  });
+
+  const prochainBeneficiaire = selectedTontine?.prochainBeneficiaireId
+    ? allMembers.find(m => m.id === selectedTontine.prochainBeneficiaireId)
+    : null;
+
+  const currentSemaine = selectedTontine?.cycleActuel || 1;
+  const currentPayments = payments.filter(p => p.semaine === currentSemaine);
+
+  const handleCreate = async () => {
+    await createTontine.mutateAsync({
+      name: createForm.name,
+      type: createForm.type,
+      rateType: createForm.rateType,
+      montantCotisation: Number(createForm.montantCotisation),
+      totalCycles: Number(createForm.totalCycles),
+      dateDebut: createForm.dateDebut,
+      dateFin: createForm.dateFin || undefined,
+    });
+    setShowCreateModal(false);
+    setCreateForm({ name: '', type: 'hebdomadaire', rateType: 'unique', montantCotisation: '', totalCycles: '', dateDebut: '', dateFin: '' });
   };
 
-  const handleToggleMember = (memberId: string) => {
-    setSelectedMemberIds(prev => 
-      prev.includes(memberId) 
-        ? prev.filter(id => id !== memberId) 
-        : [...prev, memberId]
-    );
+  const handleDelete = async () => {
+    if (!selectedTontineId) return;
+    await deleteTontine.mutateAsync(selectedTontineId);
+    setShowDeleteConfirm(false);
+    setSelectedTontineId(null);
   };
 
-  const handleSelectAll = () => {
-    if (selectedMemberIds.length === availableMembers.length) {
-      setSelectedMemberIds([]);
-    } else {
-      setSelectedMemberIds(availableMembers.map(m => m.id));
-    }
+  const handleSaveDateFin = async () => {
+    if (!selectedTontineId) return;
+    await updateTontine.mutateAsync({ id: selectedTontineId, updates: { dateFin: editDateFin } });
+    setShowEditDateFin(false);
   };
 
   const handleAddSelected = async () => {
-    if (selectedMemberIds.length === 0 || !currentTontineId) return;
-    await addTontineMembers.mutateAsync({ tontineId: currentTontineId, memberIds: selectedMemberIds });
-    setShowAddMembersModal(false);
+    if (!selectedTontineId || selectedMemberIds.length === 0) return;
+    await addMembers.mutateAsync({ tontineId: selectedTontineId, memberIds: selectedMemberIds });
+    setShowAddMembers(false);
+    setSelectedMemberIds([]);
+  };
+
+  const handleToggleMember = (memberId: string) => {
+    setSelectedMemberIds(prev => prev.includes(memberId) ? prev.filter(id => id !== memberId) : [...prev, memberId]);
+  };
+
+  const handleSelectAll = () => {
+    setSelectedMemberIds(prev => prev.length === availableMembers.length ? [] : availableMembers.map(m => m.id));
   };
 
   const handleShuffle = async () => {
-    if (!currentTontineId && currentTontine?.id) {
-      await shufflePositions.mutateAsync(currentTontine.id);
-    } else if (currentTontineId) {
-      await shufflePositions.mutateAsync(currentTontineId);
+    if (!selectedTontineId) return;
+    await shufflePositions.mutateAsync(selectedTontineId);
+  };
+
+  const handleToggleReceived = async (tm: any) => {
+    const newReceived = !tm.hasReceived;
+    const { error } = await supabase
+      .from('tontine_members')
+      .update({
+        has_received: newReceived,
+        date_reception: newReceived ? new Date().toISOString().split('T')[0] : null,
+      } as any)
+      .eq('id', tm.id);
+    if (error) {
+      toast.error('Erreur: ' + error.message);
+    } else {
+      toast.success(newReceived ? 'Marqué comme reçu' : 'Marqué comme non reçu');
+      // Invalidate manually
+      window.location.reload();
     }
   };
 
+  const handleMovePosition = async (tm: any, direction: 'up' | 'down') => {
+    const unreceived = sortedTontineMembers.filter(m => !m.hasReceived);
+    const idx = unreceived.findIndex(m => m.id === tm.id);
+    const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
+    if (swapIdx < 0 || swapIdx >= unreceived.length) return;
+
+    const other = unreceived[swapIdx];
+    await updatePosition.mutateAsync({ id: tm.id, position: other.position });
+    await updatePosition.mutateAsync({ id: other.id, position: tm.position });
+  };
+
+  const handleAddCotisation = async () => {
+    if (!selectedTontineId || !cotisationMemberId || !cotisationMontant) return;
+    await addPayment.mutateAsync({
+      tontineId: selectedTontineId,
+      memberId: cotisationMemberId,
+      montant: Number(cotisationMontant),
+      semaine: Number(cotisationSemaine) || currentSemaine,
+      date: new Date().toISOString().split('T')[0],
+      isPaid: true,
+    });
+    setShowCotisationModal(false);
+    setCotisationMemberId('');
+    setCotisationMontant('');
+    setCotisationSemaine('');
+  };
+
+  const handleSaveBeneficiaire = async () => {
+    if (!selectedTontineId) return;
+    await updateTontine.mutateAsync({
+      id: selectedTontineId,
+      updates: {
+        prochainBeneficiaireId: beneficiaireId || null,
+        prochainBeneficiaireDate: beneficiaireDate || null,
+      },
+    });
+    setShowBeneficiaireModal(false);
+  };
+
+  const getTypeLabel = (type: string) => {
+    const labels: Record<string, string> = {
+      'hebdomadaire': 'Hebdomadaire',
+      'presence': 'Présence',
+      'mensuelle': 'Mensuelle',
+    };
+    return labels[type] || type;
+  };
+
+  // List view when no tontine selected
+  if (!selectedTontineId) {
+    return (
+      <div className="min-h-screen pb-20">
+        <div className="bg-primary px-4 pt-6 pb-4">
+          <h1 className="text-xl font-bold text-primary-foreground mb-2">Tontines</h1>
+          <p className="text-sm text-primary-foreground/80">Gestion des cotisations et cycles</p>
+        </div>
+
+        <div className="px-4 py-4 space-y-4">
+          {isAdmin && (
+            <Button onClick={() => setShowCreateModal(true)} className="w-full">
+              <Plus className="h-4 w-4 mr-2" />
+              Créer une tontine
+            </Button>
+          )}
+
+          {tontines.length === 0 ? (
+            <div className="text-center py-12">
+              <Wallet className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
+              <p className="text-muted-foreground">Aucune tontine créée</p>
+            </div>
+          ) : (
+            tontines.map(tontine => (
+              <Card key={tontine.id} className="cursor-pointer hover:shadow-md transition-shadow"
+                onClick={() => setSelectedTontineId(tontine.id)}>
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between mb-2">
+                    <h3 className="font-semibold text-foreground">{tontine.name}</h3>
+                    <ChevronRight className="h-5 w-5 text-muted-foreground" />
+                  </div>
+                  <div className="flex flex-wrap gap-2 mb-3">
+                    <Badge variant="outline">{getTypeLabel(tontine.type)}</Badge>
+                    <Badge variant={tontine.rateType === 'variable' ? 'secondary' : 'default'} className="text-xs">
+                      Taux {tontine.rateType}
+                    </Badge>
+                    {!tontine.isActive && <Badge variant="destructive">Terminée</Badge>}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-sm">
+                    <div>
+                      <span className="text-muted-foreground">Cotisation : </span>
+                      <span className="font-medium">{formatCurrency(tontine.montantCotisation)}</span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Collecté : </span>
+                      <span className="font-medium text-primary">{formatCurrency(tontine.totalCollecte)}</span>
+                    </div>
+                  </div>
+                  <Progress value={(tontine.cycleActuel / tontine.totalCycles) * 100} className="h-2 mt-3" />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Cycle {tontine.cycleActuel}/{tontine.totalCycles} • {tontine.dateDebut}{tontine.dateFin ? ` → ${tontine.dateFin}` : ''}
+                  </p>
+                </CardContent>
+              </Card>
+            ))
+          )}
+        </div>
+
+        {/* Create Modal */}
+        <Dialog open={showCreateModal} onOpenChange={setShowCreateModal}>
+          <DialogContent className="max-w-md mx-4 max-h-[80vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Créer une tontine</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label>Nom</Label>
+                <Input value={createForm.name} onChange={e => setCreateForm({ ...createForm, name: e.target.value })} placeholder="Tontine hebdomadaire" />
+              </div>
+              <div className="space-y-2">
+                <Label>Type</Label>
+                <Select value={createForm.type} onValueChange={v => setCreateForm({ ...createForm, type: v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="presence">Présence</SelectItem>
+                    <SelectItem value="hebdomadaire">Hebdomadaire</SelectItem>
+                    <SelectItem value="mensuelle">Mensuelle</SelectItem>
+                    <SelectItem value="autre">Autre</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {createForm.type === 'autre' && (
+                <div className="space-y-2">
+                  <Label>Nom personnalisé du type</Label>
+                  <Input value={createForm.name} onChange={e => setCreateForm({ ...createForm, name: e.target.value })} />
+                </div>
+              )}
+              <div className="space-y-2">
+                <Label>Taux</Label>
+                <Select value={createForm.rateType} onValueChange={v => setCreateForm({ ...createForm, rateType: v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="unique">Taux unique</SelectItem>
+                    <SelectItem value="variable">Taux variable</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label>Cotisation min.</Label>
+                  <Input type="number" value={createForm.montantCotisation} onChange={e => setCreateForm({ ...createForm, montantCotisation: e.target.value })} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Nombre de cycles</Label>
+                  <Input type="number" value={createForm.totalCycles} onChange={e => setCreateForm({ ...createForm, totalCycles: e.target.value })} />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label>Date de début</Label>
+                  <Input type="date" value={createForm.dateDebut} onChange={e => setCreateForm({ ...createForm, dateDebut: e.target.value })} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Date de fin</Label>
+                  <Input type="date" value={createForm.dateFin} onChange={e => setCreateForm({ ...createForm, dateFin: e.target.value })} />
+                </div>
+              </div>
+            </div>
+            <DialogFooter className="gap-2">
+              <Button variant="outline" onClick={() => setShowCreateModal(false)}>Annuler</Button>
+              <Button onClick={handleCreate} disabled={!createForm.name || !createForm.montantCotisation || !createForm.dateDebut || !createForm.totalCycles}>
+                Créer
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+    );
+  }
+
+  // Detail view
   return (
     <div className="min-h-screen pb-20">
       <div className="bg-primary px-4 pt-6 pb-4">
-        <h1 className="text-xl font-bold text-primary-foreground mb-2">Tontines</h1>
-        <p className="text-sm text-primary-foreground/80">
-          Gestion des cotisations et cycles
-        </p>
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="icon" className="text-primary-foreground" onClick={() => setSelectedTontineId(null)}>
+            <ArrowUp className="h-5 w-5 rotate-[-90deg]" />
+          </Button>
+          <div>
+            <h1 className="text-xl font-bold text-primary-foreground">{selectedTontine?.name}</h1>
+            <div className="flex gap-2 mt-1">
+              <Badge className="bg-primary-foreground/20 text-primary-foreground border-0 text-xs">
+                {getTypeLabel(selectedTontine?.type || '')}
+              </Badge>
+              <Badge className="bg-primary-foreground/20 text-primary-foreground border-0 text-xs">
+                Taux {selectedTontine?.rateType}
+              </Badge>
+            </div>
+          </div>
+        </div>
       </div>
 
-      <div className="px-4 py-4">
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="w-full grid grid-cols-2">
-            <TabsTrigger value="hebdomadaire" className="flex items-center gap-1">
-              <TrendingUp className="h-4 w-4" />
-              Hebdomadaire
-            </TabsTrigger>
-            <TabsTrigger value="presence" className="flex items-center gap-1">
-              <Users className="h-4 w-4" />
-              Présence
-            </TabsTrigger>
-          </TabsList>
+      <div className="px-4 py-4 space-y-4">
+        {/* Stats */}
+        <Card>
+          <CardContent className="p-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <p className="text-xs text-muted-foreground">Cotisation min.</p>
+                <p className="text-lg font-bold">{formatCurrency(selectedTontine?.montantCotisation || 0)}</p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Total collecté</p>
+                <p className="text-lg font-bold text-primary">{formatCurrency(selectedTontine?.totalCollecte || 0)}</p>
+              </div>
+            </div>
+            <Progress value={((selectedTontine?.cycleActuel || 0) / (selectedTontine?.totalCycles || 1)) * 100} className="h-3 mt-3" />
+            <div className="flex justify-between text-xs text-muted-foreground mt-1">
+              <span>Cycle {selectedTontine?.cycleActuel}/{selectedTontine?.totalCycles}</span>
+              <span>{selectedTontine?.dateDebut}{selectedTontine?.dateFin ? ` → ${selectedTontine.dateFin}` : ''}</span>
+            </div>
+          </CardContent>
+        </Card>
 
-          <TabsContent value="hebdomadaire" className="space-y-4 mt-4">
-            {tontineHebdo && (
-              <>
-                {/* Stats */}
-                <Card>
-                  <CardContent className="p-4">
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <p className="text-xs text-muted-foreground">Cotisation min.</p>
-                        <p className="text-lg font-bold text-foreground">
-                          {formatCurrency(tontineHebdo.montantCotisation)}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-muted-foreground">Total collecté</p>
-                        <p className="text-lg font-bold text-primary">
-                          {formatCurrency(tontineHebdo.totalCollecte)}
-                        </p>
-                      </div>
-                    </div>
-                    
-                    <div className="mt-3">
-                      <Badge variant="outline" className="text-xs">
-                        Taux {tontineHebdo.rateType === 'variable' ? 'variable' : 'unique'}
-                      </Badge>
-                    </div>
-                    
-                    <div className="mt-4">
-                      <div className="flex justify-between text-sm mb-2">
-                        <span className="text-muted-foreground">Cycle en cours</span>
-                        <span className="font-medium">
-                          Semaine {tontineHebdo.cycleActuel}/{tontineHebdo.totalCycles}
-                        </span>
-                      </div>
-                      <Progress 
-                        value={(tontineHebdo.cycleActuel / tontineHebdo.totalCycles) * 100} 
-                        className="h-3"
-                      />
-                    </div>
-                  </CardContent>
-                </Card>
+        {/* Admin actions */}
+        {isAdmin && (
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={() => setShowAddMembers(true)}>
+              <UserPlus className="h-4 w-4 mr-1" /> Membres
+            </Button>
+            <Button size="sm" variant="outline" onClick={handleShuffle}>
+              <Shuffle className="h-4 w-4 mr-1" /> Tirage
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setShowCotisationModal(true)}>
+              <Wallet className="h-4 w-4 mr-1" /> Cotisation
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => {
+              setEditDateFin(selectedTontine?.dateFin || '');
+              setShowEditDateFin(true);
+            }}>
+              <Edit className="h-4 w-4 mr-1" /> Date fin
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => {
+              setBeneficiaireId(selectedTontine?.prochainBeneficiaireId || '');
+              setBeneficiaireDate(selectedTontine?.prochainBeneficiaireDate || '');
+              setShowBeneficiaireModal(true);
+            }}>
+              <Calendar className="h-4 w-4 mr-1" /> Bénéficiaire
+            </Button>
+            <Button size="sm" variant="destructive" onClick={() => setShowDeleteConfirm(true)}>
+              <Trash2 className="h-4 w-4 mr-1" /> Supprimer
+            </Button>
+          </div>
+        )}
 
-                {/* Admin actions */}
-                {isAdmin && (
-                  <div className="flex gap-2">
-                    <Button size="sm" variant="outline" onClick={() => handleOpenAddMembers(tontineHebdo.id)}>
-                      <UserPlus className="h-4 w-4 mr-1" />
-                      Ajouter membres
-                    </Button>
-                    <Button size="sm" variant="outline" onClick={handleShuffle}>
-                      <Shuffle className="h-4 w-4 mr-1" />
-                      Tirage au sort
-                    </Button>
+        {/* Prochain bénéficiaire */}
+        {prochainBeneficiaire && (
+          <Card className="border-primary">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2">
+                <Calendar className="h-4 w-4 text-primary" />
+                Prochain bénéficiaire
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="pt-0">
+              <div className="flex items-center gap-3">
+                <MemberAvatar member={prochainBeneficiaire} size="lg" />
+                <div>
+                  <p className="font-semibold">{prochainBeneficiaire.firstName} {prochainBeneficiaire.lastName}</p>
+                  {selectedTontine?.prochainBeneficiaireDate && (
+                    <p className="text-sm text-muted-foreground">
+                      Prévu le {formatDateShort(selectedTontine.prochainBeneficiaireDate)}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Cotisations this cycle */}
+        <section>
+          <SectionHeader title={`Cotisations - Cycle ${currentSemaine}`} icon={Wallet}
+            action={<Badge variant="secondary">{currentPayments.length}</Badge>} />
+          <Card>
+            <CardContent className="p-0">
+              {currentPayments.length > 0 ? currentPayments.map((payment, idx) => {
+                const member = allMembers.find(m => m.id === payment.memberId);
+                if (!member) return null;
+                return (
+                  <div key={payment.id} className={`flex items-center justify-between p-3 ${idx < currentPayments.length - 1 ? 'border-b' : ''}`}>
+                    <div className="flex items-center gap-3">
+                      <MemberAvatar member={member} size="sm" />
+                      <span className="text-sm font-medium">{member.firstName} {member.lastName}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold">{formatCurrency(payment.montant)}</span>
+                      {payment.isPaid ? <CheckCircle2 className="h-4 w-4 text-primary" /> : <Clock className="h-4 w-4 text-muted-foreground" />}
+                      {isAdmin && (
+                        <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-destructive"
+                          onClick={() => deletePayment.mutateAsync(payment.id)}>
+                          <X className="h-3 w-3" />
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                )}
+                );
+              }) : (
+                <p className="text-center text-muted-foreground text-sm py-4">Aucune cotisation ce cycle</p>
+              )}
+            </CardContent>
+          </Card>
+        </section>
 
-                {/* Prochain bénéficiaire */}
-                {getMemberById(tontineHebdo.prochainBeneficiaire) && (
-                  <Card className="border-primary">
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-sm flex items-center gap-2">
-                        <Calendar className="h-4 w-4 text-primary" />
-                        Prochain bénéficiaire
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="pt-0">
-                      <div className="flex items-center gap-3">
-                        <MemberAvatar 
-                          member={getMemberById(tontineHebdo.prochainBeneficiaire)!} 
-                          size="lg" 
-                        />
-                        <div>
-                          <p className="font-semibold">
-                            {getMemberFullName(getMemberById(tontineHebdo.prochainBeneficiaire)!)}
-                          </p>
-                          <p className="text-sm text-muted-foreground">
-                            Position #{getMemberById(tontineHebdo.prochainBeneficiaire)?.positionTontineHebdo}
-                          </p>
-                        </div>
+        {/* Ordre de passage */}
+        <section>
+          <SectionHeader title="Ordre de passage" icon={Users}
+            action={<Badge variant="secondary">{tontineMembers.length} membres</Badge>} />
+          <Card>
+            <CardContent className="p-0 max-h-[400px] overflow-y-auto">
+              {sortedTontineMembers.map((tm, idx) => {
+                const member = allMembers.find(m => m.id === tm.memberId);
+                if (!member) return null;
+                const unreceived = sortedTontineMembers.filter(m => !m.hasReceived);
+                const isInUnreceived = !tm.hasReceived;
+                const unreceivedIdx = unreceived.findIndex(m => m.id === tm.id);
+                
+                return (
+                  <div key={tm.id} className={cn(
+                    'flex items-center justify-between p-3',
+                    idx < sortedTontineMembers.length - 1 && 'border-b',
+                    tm.hasReceived && 'bg-primary/5'
+                  )}>
+                    <div className="flex items-center gap-3">
+                      <div className={cn(
+                        'w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold',
+                        tm.hasReceived ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
+                      )}>
+                        {tm.position}
                       </div>
-                    </CardContent>
-                  </Card>
-                )}
-
-                {/* Cotisations de la semaine */}
-                <section>
-                  <SectionHeader 
-                    title="Cotisations cette semaine" 
-                    icon={Wallet}
-                    action={
-                      <Badge variant="secondary">
-                        {currentWeekPayments.filter(p => p.isPaid).length}/{currentWeekPayments.length}
-                      </Badge>
-                    }
-                  />
-                  <Card>
-                    <CardContent className="p-0">
-                      {currentWeekPayments.slice(0, 5).map((payment, idx) => {
-                        const member = getMemberById(payment.memberId);
-                        if (!member) return null;
-                        return (
-                          <div 
-                            key={payment.id}
-                            className={`flex items-center justify-between p-3 ${
-                              idx < currentWeekPayments.length - 1 ? 'border-b' : ''
-                            }`}
-                          >
-                            <div className="flex items-center gap-3">
-                              <MemberAvatar member={member} size="sm" />
-                              <span className="text-sm font-medium">
-                                {member.firstName} {member.lastName}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm font-semibold">
-                                {formatCurrency(payment.montant)}
-                              </span>
-                              {payment.isPaid ? (
-                                <CheckCircle2 className="h-4 w-4 text-primary" />
-                              ) : (
-                                <Clock className="h-4 w-4 text-muted-foreground" />
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </CardContent>
-                  </Card>
-                </section>
-
-                {/* Ordre de passage */}
-                <section>
-                  <SectionHeader title="Ordre de passage" icon={Users} />
-                  <Card>
-                    <CardContent className="p-0 max-h-[300px] overflow-y-auto">
-                      {ordrePassage.map((member, idx) => (
-                        <div 
-                          key={member.id}
-                          className={`flex items-center justify-between p-3 ${
-                            idx < ordrePassage.length - 1 ? 'border-b' : ''
-                          } ${member.tontineStatus === 'current' ? 'bg-primary/5' : ''}`}
-                        >
-                          <div className="flex items-center gap-3">
-                            <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
-                              member.tontineStatus === 'passed' 
-                                ? 'bg-primary text-primary-foreground' 
-                                : member.tontineStatus === 'current'
-                                  ? 'bg-secondary text-secondary-foreground'
-                                  : 'bg-muted text-muted-foreground'
-                            }`}>
-                              {member.positionTontineHebdo}
-                            </div>
-                            <MemberAvatar member={member} size="sm" />
-                            <span className="text-sm font-medium">
-                              {member.firstName} {member.lastName}
-                            </span>
-                          </div>
-                          {member.tontineStatus === 'passed' && (
-                            <Badge variant="secondary" className="text-xs">Reçu</Badge>
-                          )}
-                          {member.tontineStatus === 'current' && (
-                            <Badge className="text-xs bg-secondary text-secondary-foreground">En cours</Badge>
-                          )}
-                        </div>
-                      ))}
-                    </CardContent>
-                  </Card>
-                </section>
-              </>
-            )}
-          </TabsContent>
-
-          <TabsContent value="presence" className="space-y-4 mt-4">
-            {tontinePresence && (
-              <>
-                <Card>
-                  <CardContent className="p-4">
-                    <div className="grid grid-cols-2 gap-4">
+                      <MemberAvatar member={member} size="sm" />
                       <div>
-                        <p className="text-xs text-muted-foreground">Cotisation fixe</p>
-                        <p className="text-lg font-bold text-foreground">
-                          {formatCurrency(tontinePresence.montantCotisation)}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-muted-foreground">Total collecté</p>
-                        <p className="text-lg font-bold text-primary">
-                          {formatCurrency(tontinePresence.totalCollecte)}
-                        </p>
+                        <span className="text-sm font-medium">{member.firstName} {member.lastName}</span>
+                        {tm.hasReceived && (tm as any).dateReception && (
+                          <p className="text-[10px] text-muted-foreground">
+                            Reçu le {formatDateShort((tm as any).dateReception)}
+                          </p>
+                        )}
                       </div>
                     </div>
-                    
-                    <div className="mt-4">
-                      <div className="flex justify-between text-sm mb-2">
-                        <span className="text-muted-foreground">Séances effectuées</span>
-                        <span className="font-medium">
-                          {tontinePresence.cycleActuel}/{tontinePresence.totalCycles}
-                        </span>
-                      </div>
-                      <Progress 
-                        value={(tontinePresence.cycleActuel / tontinePresence.totalCycles) * 100} 
-                        className="h-3"
-                      />
+                    <div className="flex items-center gap-1">
+                      {tm.hasReceived && <Badge variant="secondary" className="text-xs">Reçu</Badge>}
+                      {isAdmin && (
+                        <>
+                          <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => handleToggleReceived(tm)}>
+                            {tm.hasReceived ? <X className="h-3 w-3" /> : <CheckCircle2 className="h-3 w-3" />}
+                          </Button>
+                          {isInUnreceived && unreceivedIdx > 0 && (
+                            <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => handleMovePosition(tm, 'up')}>
+                              <ArrowUp className="h-3 w-3" />
+                            </Button>
+                          )}
+                          {isInUnreceived && unreceivedIdx < unreceived.length - 1 && (
+                            <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => handleMovePosition(tm, 'down')}>
+                              <ArrowDown className="h-3 w-3" />
+                            </Button>
+                          )}
+                          <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-destructive"
+                            onClick={() => removeMember.mutateAsync(tm.id)}>
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        </>
+                      )}
                     </div>
-                  </CardContent>
-                </Card>
-
-                {isAdmin && (
-                  <div className="flex gap-2">
-                    <Button size="sm" variant="outline" onClick={() => handleOpenAddMembers(tontinePresence.id)}>
-                      <UserPlus className="h-4 w-4 mr-1" />
-                      Ajouter membres
-                    </Button>
                   </div>
-                )}
-
-                <Card>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm flex items-center gap-2">
-                      <AlertCircle className="h-4 w-4 text-secondary-foreground" />
-                      Règles de la tontine de présence
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="pt-0">
-                    <ul className="text-sm text-muted-foreground space-y-2">
-                      <li className="flex items-start gap-2">
-                        <span className="text-primary">•</span>
-                        Cotisation de {formatCurrency(2000)} par membre présent
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <span className="text-primary">•</span>
-                        Attribution au membre le plus ancien présent
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <span className="text-primary">•</span>
-                        Un membre ne peut recevoir qu'une fois par cycle
-                      </li>
-                    </ul>
-                  </CardContent>
-                </Card>
-
-                {getMemberById(tontinePresence.prochainBeneficiaire) && (
-                  <Card className="border-secondary">
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-sm flex items-center gap-2">
-                        <Users className="h-4 w-4 text-secondary-foreground" />
-                        Prochain bénéficiaire potentiel
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="pt-0">
-                      <div className="flex items-center gap-3">
-                        <MemberAvatar 
-                          member={getMemberById(tontinePresence.prochainBeneficiaire)!} 
-                          size="lg" 
-                        />
-                        <div>
-                          <p className="font-semibold">
-                            {getMemberFullName(getMemberById(tontinePresence.prochainBeneficiaire)!)}
-                          </p>
-                          <p className="text-sm text-muted-foreground">
-                            Si présent à la prochaine séance
-                          </p>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                )}
-              </>
-            )}
-          </TabsContent>
-        </Tabs>
+                );
+              })}
+              {tontineMembers.length === 0 && (
+                <p className="text-center text-muted-foreground text-sm py-6">Aucun membre dans cette tontine</p>
+              )}
+            </CardContent>
+          </Card>
+        </section>
       </div>
 
-      {/* Modal Ajouter membres à la tontine */}
-      <Dialog open={showAddMembersModal} onOpenChange={setShowAddMembersModal}>
+      {/* Add Members Modal */}
+      <Dialog open={showAddMembers} onOpenChange={setShowAddMembers}>
         <DialogContent className="max-w-md mx-4 max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <UserPlus className="h-5 w-5 text-primary" />
-              Ajouter des membres
-            </DialogTitle>
-            <DialogDescription>
-              Sélectionnez les membres à ajouter à la tontine
-            </DialogDescription>
+            <DialogTitle>Ajouter des membres</DialogTitle>
+            <DialogDescription>Sélectionnez les membres à ajouter</DialogDescription>
           </DialogHeader>
-          
           <div className="space-y-3">
-            {/* Select all */}
             <div className="flex items-center justify-between p-2 bg-muted/30 rounded-lg">
               <label className="text-sm font-medium cursor-pointer flex items-center gap-2">
-                <Checkbox 
-                  checked={selectedMemberIds.length === availableMembers.length && availableMembers.length > 0}
-                  onCheckedChange={handleSelectAll}
-                />
+                <Checkbox checked={selectedMemberIds.length === availableMembers.length && availableMembers.length > 0} onCheckedChange={handleSelectAll} />
                 Sélectionner tous ({availableMembers.length})
               </label>
               <Badge variant="secondary">{selectedMemberIds.length} sélectionné(s)</Badge>
             </div>
-
-            {/* Member list */}
             <div className="space-y-2 max-h-[400px] overflow-y-auto">
               {availableMembers.map(member => (
-                <label 
-                  key={member.id} 
-                  className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/30 cursor-pointer"
-                >
-                  <Checkbox 
-                    checked={selectedMemberIds.includes(member.id)}
-                    onCheckedChange={() => handleToggleMember(member.id)}
-                  />
+                <label key={member.id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/30 cursor-pointer">
+                  <Checkbox checked={selectedMemberIds.includes(member.id)} onCheckedChange={() => handleToggleMember(member.id)} />
                   <MemberAvatar member={member} size="sm" />
-                  <div>
-                    <p className="text-sm font-medium">{member.firstName} {member.lastName}</p>
-                    <p className="text-xs text-muted-foreground">{member.phone}</p>
-                  </div>
+                  <span className="text-sm">{member.firstName} {member.lastName}</span>
                 </label>
               ))}
-              {availableMembers.length === 0 && (
-                <p className="text-center text-muted-foreground py-4 text-sm">
-                  Tous les membres sont déjà dans cette tontine
-                </p>
-              )}
+              {availableMembers.length === 0 && <p className="text-center text-muted-foreground py-4 text-sm">Tous les membres sont déjà ajoutés</p>}
             </div>
           </div>
-
           <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setShowAddMembersModal(false)}>Annuler</Button>
+            <Button variant="outline" onClick={() => setShowAddMembers(false)}>Annuler</Button>
             <Button onClick={handleAddSelected} disabled={selectedMemberIds.length === 0}>
-              <Plus className="h-4 w-4 mr-1" />
               Ajouter {selectedMemberIds.length} membre(s)
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Cotisation Modal */}
+      <Dialog open={showCotisationModal} onOpenChange={setShowCotisationModal}>
+        <DialogContent className="max-w-sm mx-4">
+          <DialogHeader>
+            <DialogTitle>Enregistrer une cotisation</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Membre</Label>
+              <Select value={cotisationMemberId} onValueChange={setCotisationMemberId}>
+                <SelectTrigger><SelectValue placeholder="Sélectionner un membre" /></SelectTrigger>
+                <SelectContent>
+                  {tontineMembers.map(tm => {
+                    const m = allMembers.find(mem => mem.id === tm.memberId);
+                    return m ? <SelectItem key={m.id} value={m.id}>{m.firstName} {m.lastName}</SelectItem> : null;
+                  })}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Montant</Label>
+              <Input type="number" value={cotisationMontant} onChange={e => setCotisationMontant(e.target.value)}
+                placeholder={selectedTontine?.rateType === 'unique' ? String(selectedTontine.montantCotisation) : ''} />
+            </div>
+            <div className="space-y-2">
+              <Label>Cycle (semaine)</Label>
+              <Input type="number" value={cotisationSemaine} onChange={e => setCotisationSemaine(e.target.value)}
+                placeholder={String(currentSemaine)} />
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setShowCotisationModal(false)}>Annuler</Button>
+            <Button onClick={handleAddCotisation} disabled={!cotisationMemberId || !cotisationMontant}>Enregistrer</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Date Fin Modal */}
+      <Dialog open={showEditDateFin} onOpenChange={setShowEditDateFin}>
+        <DialogContent className="max-w-sm mx-4">
+          <DialogHeader><DialogTitle>Modifier la date de fin</DialogTitle></DialogHeader>
+          <div className="space-y-2">
+            <Label>Nouvelle date de fin</Label>
+            <Input type="date" value={editDateFin} onChange={e => setEditDateFin(e.target.value)} />
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setShowEditDateFin(false)}>Annuler</Button>
+            <Button onClick={handleSaveDateFin}>Enregistrer</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Beneficiaire Modal */}
+      <Dialog open={showBeneficiaireModal} onOpenChange={setShowBeneficiaireModal}>
+        <DialogContent className="max-w-sm mx-4">
+          <DialogHeader><DialogTitle>Prochain bénéficiaire</DialogTitle></DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Membre</Label>
+              <Select value={beneficiaireId} onValueChange={setBeneficiaireId}>
+                <SelectTrigger><SelectValue placeholder="Sélectionner" /></SelectTrigger>
+                <SelectContent>
+                  {tontineMembers.filter(tm => !tm.hasReceived).map(tm => {
+                    const m = allMembers.find(mem => mem.id === tm.memberId);
+                    return m ? <SelectItem key={m.id} value={m.id}>{m.firstName} {m.lastName}</SelectItem> : null;
+                  })}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Date prévue</Label>
+              <Input type="date" value={beneficiaireDate} onChange={e => setBeneficiaireDate(e.target.value)} />
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setShowBeneficiaireModal(false)}>Annuler</Button>
+            <Button onClick={handleSaveBeneficiaire}>Enregistrer</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirm */}
+      <Dialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
+        <DialogContent className="max-w-sm mx-4">
+          <DialogHeader>
+            <DialogTitle className="text-destructive">Supprimer la tontine</DialogTitle>
+            <DialogDescription>Cette action supprimera la tontine, ses membres et tous les paiements associés. Cette action est irréversible.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setShowDeleteConfirm(false)}>Annuler</Button>
+            <Button variant="destructive" onClick={handleDelete}>Supprimer</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
