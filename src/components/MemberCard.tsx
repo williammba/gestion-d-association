@@ -73,9 +73,9 @@ export const MemberCard = ({ member, onClick, showDetails = false, className }: 
               </div>
             )}
             
-            {!showDetails && (
+            {!showDetails && member.status && (
               <p className="text-sm text-muted-foreground mt-0.5">
-                Position tontine : #{member.positionTontineHebdo}
+                {member.status === 'actif' ? 'Actif' : member.status === 'inactif' ? 'Inactif' : member.status === 'demissionnaire' ? 'Démissionnaire' : 'Décédé'}
               </p>
             )}
           </div>

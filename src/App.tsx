@@ -14,6 +14,7 @@ import SeancesPage from "./pages/SeancesPage";
 import ProfilPage from "./pages/ProfilPage";
 import ParametresPage from "./pages/ParametresPage";
 import DocumentsPage from "./pages/DocumentsPage";
+import NouvellesFamillePage from "./pages/NouvellesFamillePage";
 import LandingPage from "./pages/LandingPage";
 import LoginPage from "./pages/LoginPage";
 import CreateAssociationPage from "./pages/CreateAssociationPage";
@@ -39,6 +40,7 @@ const AssociationApp = () => {
         <Route path="profil" element={<ProfilPage />} />
         <Route path="parametres" element={<ParametresPage />} />
         <Route path="documents" element={<DocumentsPage />} />
+        <Route path="nouvelles-famille" element={<NouvellesFamillePage />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </AppLayout>

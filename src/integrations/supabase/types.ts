@@ -54,11 +54,13 @@ export type Database = {
           created_at: string
           created_by: string | null
           description: string | null
+          email: string | null
           id: string
           identifier: string
           location: string | null
           logo_url: string | null
           name: string
+          phone: string | null
           primary_color: string | null
           updated_at: string
         }
@@ -66,11 +68,13 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           description?: string | null
+          email?: string | null
           id?: string
           identifier: string
           location?: string | null
           logo_url?: string | null
           name: string
+          phone?: string | null
           primary_color?: string | null
           updated_at?: string
         }
@@ -78,11 +82,13 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           description?: string | null
+          email?: string | null
           id?: string
           identifier?: string
           location?: string | null
           logo_url?: string | null
           name?: string
+          phone?: string | null
           primary_color?: string | null
           updated_at?: string
         }
@@ -668,6 +674,7 @@ export type Database = {
       tontine_members: {
         Row: {
           created_at: string
+          date_reception: string | null
           has_received: boolean
           id: string
           member_id: string
@@ -676,6 +683,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          date_reception?: string | null
           has_received?: boolean
           id?: string
           member_id: string
@@ -684,6 +692,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          date_reception?: string | null
           has_received?: boolean
           id?: string
           member_id?: string
@@ -761,10 +770,12 @@ export type Database = {
           created_at: string
           cycle_actuel: number
           date_debut: string
+          date_fin: string | null
           id: string
           is_active: boolean
           montant_cotisation: number
           name: string
+          prochain_beneficiaire_date: string | null
           prochain_beneficiaire_id: string | null
           rate_type: string
           total_collecte: number
@@ -777,10 +788,12 @@ export type Database = {
           created_at?: string
           cycle_actuel?: number
           date_debut: string
+          date_fin?: string | null
           id?: string
           is_active?: boolean
           montant_cotisation: number
           name: string
+          prochain_beneficiaire_date?: string | null
           prochain_beneficiaire_id?: string | null
           rate_type?: string
           total_collecte?: number
@@ -793,10 +806,12 @@ export type Database = {
           created_at?: string
           cycle_actuel?: number
           date_debut?: string
+          date_fin?: string | null
           id?: string
           is_active?: boolean
           montant_cotisation?: number
           name?: string
+          prochain_beneficiaire_date?: string | null
           prochain_beneficiaire_id?: string | null
           rate_type?: string
           total_collecte?: number
