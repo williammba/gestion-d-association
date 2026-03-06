@@ -4,11 +4,12 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useMembers } from '@/hooks/useMembers';
 import { useBankAccounts, useBankTransactions } from '@/hooks/useTransactions';
 import { useSeances } from '@/hooks/useSeances';
+import { useNouvellesFamille } from '@/hooks/useNouvellesFamille';
+import { useTontines } from '@/hooks/useTontines';
 import { 
   formatCurrency, 
   formatDate,
   getRoleLabel,
-  nouvellesFamille
 } from '@/data/mockData';
 import { MemberAvatar } from '@/components/MemberAvatar';
 import { 
@@ -19,7 +20,6 @@ import {
   TrendingUp,
   Clock,
   FileText,
-  List,
   UserCheck,
   ChevronRight,
   Heart,
@@ -28,8 +28,6 @@ import {
   Landmark,
   GraduationCap,
   CircleDollarSign,
-  MoreHorizontal,
-  Building2,
   Lock,
   BookOpen,
   Settings
@@ -43,6 +41,8 @@ const HomePage = () => {
   const { data: bankAccounts = [] } = useBankAccounts();
   const { data: bankTransactions = [] } = useBankTransactions();
   const { data: seances = [] } = useSeances();
+  const { data: nouvellesFamilleData = [] } = useNouvellesFamille();
+  const { data: tontines = [] } = useTontines();
   
   const totalMembers = members.length;
   const activeMembers = members.filter(m => m.isActive).length;
@@ -55,17 +55,10 @@ const HomePage = () => {
     ['president', 'vice-president', 'secretaire', 'tresorier', 'commissaire', 'commissaire-adjoint'].includes(m.role)
   ).slice(0, 6);
 
-  const ordreJourItems = [
-    { icon: FileText, label: 'Lecture du compte-rendu' },
-    { icon: Users, label: 'Tontine de présence' },
-    { icon: TrendingUp, label: 'Tontine hebdomadaire' },
-    { icon: GraduationCap, label: 'Banque scolaire' },
-    { icon: Building2, label: 'Banque annuelle' },
-    { icon: Heart, label: 'Nouvelles de famille' },
-    { icon: MoreHorizontal, label: 'Divers' },
-  ];
-
   const recentTransactions = bankTransactions.slice(0, 5);
+
+  // Tontines with prochain bénéficiaire
+  const tontinesWithBeneficiaire = tontines.filter(t => t.prochainBeneficiaireId && t.isActive);
 
   const getTransactionIcon = (bankType: string) => {
     if (bankType === 'scolaire') return { icon: GraduationCap, color: 'bg-blue-100 text-blue-600' };
@@ -93,7 +86,6 @@ const HomePage = () => {
     return isAdmin || memberId === currentMember?.id;
   };
 
-  // Quick access menu items
   const quickAccessItems = [
     { icon: Users, label: 'Membres', path: 'membres', color: 'bg-primary/10 text-primary' },
     { icon: Wallet, label: 'Tontines', path: 'tontines', color: 'bg-secondary/20 text-secondary-foreground' },
@@ -193,11 +185,11 @@ const HomePage = () => {
               <div className="h-10 w-10 rounded-xl bg-accent/20 flex items-center justify-center mx-auto mb-2">
                 <TrendingUp className="h-5 w-5 text-accent" />
               </div>
-              <p className="text-xs text-muted-foreground">Tontine Hebdo</p>
+              <p className="text-xs text-muted-foreground">Tontines</p>
               <p className="text-sm font-bold text-accent">
-                {formatCurrency(10000)}
+                {tontines.filter(t => t.isActive).length}
               </p>
-              <p className="text-[10px] text-muted-foreground">par semaine</p>
+              <p className="text-[10px] text-muted-foreground">actives</p>
             </CardContent>
           </Card>
 
@@ -263,32 +255,54 @@ const HomePage = () => {
           </section>
         )}
 
-        {/* Ordre du Jour */}
-        <section>
-          <div className="flex items-center gap-2 mb-3">
-            <List className="h-5 w-5 text-primary" />
-            <h2 className="text-base font-semibold text-foreground">Ordre du Jour</h2>
-          </div>
-          
-          <Card className="bg-card">
-            <CardContent className="p-4">
-              <div className="space-y-3">
-                {ordreJourItems.map((item, idx) => {
-                  const IconComponent = item.icon;
-                  return (
-                    <div key={idx} className="flex items-center gap-3">
-                      <div className="h-6 w-6 rounded-full bg-primary flex items-center justify-center flex-shrink-0">
-                        <span className="text-xs font-bold text-primary-foreground">{idx + 1}</span>
-                      </div>
-                      <IconComponent className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-sm text-foreground">{item.label}</span>
-                    </div>
-                  );
-                })}
+        {/* Prochains Bénéficiaires Tontines */}
+        {tontinesWithBeneficiaire.length > 0 && (
+          <section>
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <TrendingUp className="h-5 w-5 text-primary" />
+                <h2 className="text-base font-semibold text-foreground">Prochains Bénéficiaires</h2>
               </div>
-            </CardContent>
-          </Card>
-        </section>
+              <button 
+                onClick={() => navigate('tontines')}
+                className="text-sm text-primary font-medium flex items-center gap-1"
+              >
+                Voir tout <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+            
+            <div className="space-y-2">
+              {tontinesWithBeneficiaire.map(tontine => {
+                const beneficiaire = members.find(m => m.id === tontine.prochainBeneficiaireId);
+                if (!beneficiaire) return null;
+                return (
+                  <Card key={tontine.id} className="bg-card cursor-pointer hover:shadow-md transition-shadow"
+                    onClick={() => navigate('tontines')}>
+                    <CardContent className="p-3">
+                      <div className="flex items-center gap-3">
+                        <MemberAvatar member={beneficiaire} size="md" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-semibold text-foreground">
+                            {beneficiaire.firstName} {beneficiaire.lastName}
+                          </p>
+                          <p className="text-xs text-muted-foreground truncate">{tontine.name}</p>
+                        </div>
+                        <div className="text-right">
+                          {tontine.prochainBeneficiaireDate && (
+                            <p className="text-xs text-primary font-medium">
+                              {new Date(tontine.prochainBeneficiaireDate).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}
+                            </p>
+                          )}
+                          <Badge variant="outline" className="text-[10px]">Cycle {tontine.cycleActuel}</Badge>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {/* Bureau Exécutif */}
         <section>
@@ -330,7 +344,7 @@ const HomePage = () => {
           </Card>
         </section>
 
-        {/* Transactions Récentes avec cadenas */}
+        {/* Transactions Récentes */}
         <section>
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
@@ -398,59 +412,69 @@ const HomePage = () => {
           </Card>
         </section>
 
-        {/* Nouvelles de Famille */}
-        <section>
-          <div className="flex items-center gap-2 mb-3">
-            <Heart className="h-5 w-5 text-primary" />
-            <h2 className="text-base font-semibold text-foreground">Nouvelles de Famille</h2>
-          </div>
-          
-          <div className="space-y-3">
-            {nouvellesFamille.slice(0, 3).map(nouvelle => {
-              const member = members.find(m => m.id === nouvelle.memberId);
-              const { icon: NIcon, color, bgColor, borderColor } = getNouvelleIcon(nouvelle.type);
-              
-              return (
-                <Card key={nouvelle.id} className={`bg-card border-l-4 ${borderColor}`}>
-                  <CardContent className="p-4">
-                    <div className="flex items-start gap-3">
-                      <div className={`h-10 w-10 rounded-full ${bgColor} flex items-center justify-center flex-shrink-0`}>
-                        <NIcon className={`h-5 w-5 ${color}`} />
-                      </div>
-                      <div className="flex-1">
-                        <div className="flex items-center justify-between">
-                          <h3 className="font-semibold text-foreground">{nouvelle.titre}</h3>
+        {/* Nouvelles de Famille (from DB) */}
+        {nouvellesFamilleData.length > 0 && (
+          <section>
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <Heart className="h-5 w-5 text-primary" />
+                <h2 className="text-base font-semibold text-foreground">Nouvelles de Famille</h2>
+              </div>
+              <button 
+                onClick={() => navigate('nouvelles-famille')}
+                className="text-sm text-primary font-medium flex items-center gap-1"
+              >
+                Voir tout <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+            
+            <div className="space-y-3">
+              {nouvellesFamilleData.slice(0, 3).map(nouvelle => {
+                const member = members.find(m => m.id === nouvelle.memberId);
+                const { icon: NIcon, color, bgColor, borderColor } = getNouvelleIcon(nouvelle.type);
+                
+                return (
+                  <Card key={nouvelle.id} className={`bg-card border-l-4 ${borderColor}`}>
+                    <CardContent className="p-4">
+                      <div className="flex items-start gap-3">
+                        <div className={`h-10 w-10 rounded-full ${bgColor} flex items-center justify-center flex-shrink-0`}>
+                          <NIcon className={`h-5 w-5 ${color}`} />
                         </div>
-                        <p className="text-xs text-muted-foreground mb-2">
-                          {formatDate(nouvelle.date)}
-                        </p>
-                        <p className="text-sm text-muted-foreground">
-                          {nouvelle.description}
-                        </p>
-                        <div className="flex items-center justify-between mt-3">
-                          <div className="flex items-center gap-2">
-                            {member && <MemberAvatar member={member} size="sm" />}
-                            <span className="text-xs text-muted-foreground">
-                              {member?.firstName} {member?.lastName}
-                            </span>
+                        <div className="flex-1">
+                          <div className="flex items-center justify-between">
+                            <h3 className="font-semibold text-foreground">{nouvelle.titre}</h3>
                           </div>
-                          {nouvelle.montantSolidarite && (
-                            <div className="flex items-center gap-1 text-primary">
-                              <Wallet className="h-3.5 w-3.5" />
-                              <span className="text-xs font-bold">
-                                {formatCurrency(nouvelle.montantSolidarite)}
+                          <p className="text-xs text-muted-foreground mb-2">
+                            {formatDate(nouvelle.date)}
+                          </p>
+                          <p className="text-sm text-muted-foreground">
+                            {nouvelle.description}
+                          </p>
+                          <div className="flex items-center justify-between mt-3">
+                            <div className="flex items-center gap-2">
+                              {member && <MemberAvatar member={member} size="sm" />}
+                              <span className="text-xs text-muted-foreground">
+                                {member?.firstName} {member?.lastName}
                               </span>
                             </div>
-                          )}
+                            {nouvelle.montantSolidarite && (
+                              <div className="flex items-center gap-1 text-primary">
+                                <Wallet className="h-3.5 w-3.5" />
+                                <span className="text-xs font-bold">
+                                  {formatCurrency(nouvelle.montantSolidarite)}
+                                </span>
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
-        </section>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {/* Documents Quick Link */}
         <section>

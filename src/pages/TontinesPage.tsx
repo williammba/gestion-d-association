@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
@@ -23,6 +23,7 @@ import { formatCurrency, formatDateShort } from '@/data/mockData';
 import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Wallet, TrendingUp, Users, Calendar, CheckCircle2, Clock,
   UserPlus, Shuffle, Plus, Trash2, Edit, ArrowUp, ArrowDown,
@@ -31,6 +32,7 @@ import {
 
 const TontinesPage = () => {
   const { isAdmin } = useAuth();
+  const queryClient = useQueryClient();
   const { data: allMembers = [] } = useMembers();
   const { data: tontines = [] } = useTontines();
   const createTontine = useCreateTontine();
@@ -45,16 +47,12 @@ const TontinesPage = () => {
   const [showCotisationModal, setShowCotisationModal] = useState(false);
   const [showBeneficiaireModal, setShowBeneficiaireModal] = useState(false);
 
-  // Create form
   const [createForm, setCreateForm] = useState({
     name: '', type: 'hebdomadaire', rateType: 'unique',
     montantCotisation: '', totalCycles: '', dateDebut: '', dateFin: '',
   });
 
-  // Edit date fin
   const [editDateFin, setEditDateFin] = useState('');
-
-  // Add members
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
 
   // Cotisation
@@ -81,10 +79,19 @@ const TontinesPage = () => {
   const existingMemberIds = tontineMembers.map(tm => tm.memberId);
   const availableMembers = activeMembers.filter(m => !existingMemberIds.includes(m.id));
 
+  const currentSemaine = selectedTontine?.cycleActuel || 1;
+  const currentPayments = payments.filter(p => p.semaine === currentSemaine);
+
   // Sort tontine members: received first (by date_reception desc), then by position
   const sortedTontineMembers = [...tontineMembers].sort((a, b) => {
     if (a.hasReceived && !b.hasReceived) return -1;
     if (!a.hasReceived && b.hasReceived) return 1;
+    if (a.hasReceived && b.hasReceived) {
+      // Sort by date_reception desc (most recent first)
+      const dateA = (a as any).dateReception || '';
+      const dateB = (b as any).dateReception || '';
+      return dateB.localeCompare(dateA);
+    }
     return a.position - b.position;
   });
 
@@ -92,8 +99,30 @@ const TontinesPage = () => {
     ? allMembers.find(m => m.id === selectedTontine.prochainBeneficiaireId)
     : null;
 
-  const currentSemaine = selectedTontine?.cycleActuel || 1;
-  const currentPayments = payments.filter(p => p.semaine === currentSemaine);
+  // Calculate total collected for current cycle
+  const currentCycleTotal = currentPayments.reduce((sum, p) => sum + p.montant, 0);
+
+  // Members who already paid in current cycle
+  const paidMemberIdsInCycle = currentPayments.map(p => p.memberId);
+
+  // For cotisation form: only show members who haven't paid this cycle
+  const cotisationEligibleMembers = tontineMembers.filter(tm => !paidMemberIdsInCycle.includes(tm.memberId));
+
+  // Check if member has paid all previous cycles before allowing current cycle payment
+  const canPayCurrentCycle = (memberId: string) => {
+    for (let cycle = 1; cycle < currentSemaine; cycle++) {
+      const hasPaid = payments.some(p => p.memberId === memberId && p.semaine === cycle);
+      if (!hasPaid) return false;
+    }
+    return true;
+  };
+
+  // Pre-fill montant for taux unique
+  useEffect(() => {
+    if (showCotisationModal && selectedTontine?.rateType === 'unique') {
+      setCotisationMontant(String(selectedTontine.montantCotisation));
+    }
+  }, [showCotisationModal, selectedTontine]);
 
   const handleCreate = async () => {
     await createTontine.mutateAsync({
@@ -144,20 +173,47 @@ const TontinesPage = () => {
 
   const handleToggleReceived = async (tm: any) => {
     const newReceived = !tm.hasReceived;
+    const today = new Date().toISOString().split('T')[0];
+    
+    // Calculate total received for this cycle
+    const cycleNumber = tm.position; // position = cycle number
+    const cyclePayments = payments.filter(p => p.semaine === cycleNumber);
+    const totalReceived = cyclePayments.reduce((sum, p) => sum + p.montant, 0);
+
     const { error } = await supabase
       .from('tontine_members')
       .update({
         has_received: newReceived,
-        date_reception: newReceived ? new Date().toISOString().split('T')[0] : null,
+        date_reception: newReceived ? today : null,
       } as any)
       .eq('id', tm.id);
+    
     if (error) {
       toast.error('Erreur: ' + error.message);
-    } else {
-      toast.success(newReceived ? 'Marqué comme reçu' : 'Marqué comme non reçu');
-      // Invalidate manually
-      window.location.reload();
+      return;
     }
+
+    // If marking as received, advance the cycle
+    if (newReceived && selectedTontineId) {
+      const newCycle = Math.min((selectedTontine?.cycleActuel || 1) + 1, selectedTontine?.totalCycles || 1);
+      await updateTontine.mutateAsync({
+        id: selectedTontineId,
+        updates: { cycleActuel: newCycle },
+      });
+    }
+
+    // If unmarking, go back one cycle
+    if (!newReceived && selectedTontineId) {
+      const newCycle = Math.max((selectedTontine?.cycleActuel || 1) - 1, 1);
+      await updateTontine.mutateAsync({
+        id: selectedTontineId,
+        updates: { cycleActuel: newCycle },
+      });
+    }
+
+    toast.success(newReceived ? 'Marqué comme reçu' : 'Marqué comme non reçu');
+    queryClient.invalidateQueries({ queryKey: ['tontine_members'] });
+    queryClient.invalidateQueries({ queryKey: ['tontines'] });
   };
 
   const handleMovePosition = async (tm: any, direction: 'up' | 'down') => {
@@ -173,14 +229,31 @@ const TontinesPage = () => {
 
   const handleAddCotisation = async () => {
     if (!selectedTontineId || !cotisationMemberId || !cotisationMontant) return;
+    
+    const targetSemaine = Number(cotisationSemaine) || currentSemaine;
+    
+    // Validate sequential cycle payment
+    if (!canPayCurrentCycle(cotisationMemberId) && targetSemaine === currentSemaine) {
+      toast.error('Ce membre n\'a pas cotisé aux cycles précédents');
+      return;
+    }
+
     await addPayment.mutateAsync({
       tontineId: selectedTontineId,
       memberId: cotisationMemberId,
       montant: Number(cotisationMontant),
-      semaine: Number(cotisationSemaine) || currentSemaine,
+      semaine: targetSemaine,
       date: new Date().toISOString().split('T')[0],
       isPaid: true,
     });
+
+    // Update total collecte
+    const newTotal = (selectedTontine?.totalCollecte || 0) + Number(cotisationMontant);
+    await updateTontine.mutateAsync({
+      id: selectedTontineId,
+      updates: { totalCollecte: newTotal },
+    });
+
     setShowCotisationModal(false);
     setCotisationMemberId('');
     setCotisationMontant('');
@@ -208,6 +281,15 @@ const TontinesPage = () => {
     return labels[type] || type;
   };
 
+  // Get total received by a member across all their cycles
+  const getMemberReceivedTotal = (memberId: string) => {
+    // Sum all payments for cycles where this member was the beneficiary
+    const tm = tontineMembers.find(m => m.memberId === memberId);
+    if (!tm || !tm.hasReceived) return 0;
+    const cyclePayments = payments.filter(p => p.semaine === tm.position);
+    return cyclePayments.reduce((sum, p) => sum + p.montant, 0);
+  };
+
   // List view when no tontine selected
   if (!selectedTontineId) {
     return (
@@ -231,38 +313,57 @@ const TontinesPage = () => {
               <p className="text-muted-foreground">Aucune tontine créée</p>
             </div>
           ) : (
-            tontines.map(tontine => (
-              <Card key={tontine.id} className="cursor-pointer hover:shadow-md transition-shadow"
-                onClick={() => setSelectedTontineId(tontine.id)}>
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <h3 className="font-semibold text-foreground">{tontine.name}</h3>
-                    <ChevronRight className="h-5 w-5 text-muted-foreground" />
-                  </div>
-                  <div className="flex flex-wrap gap-2 mb-3">
-                    <Badge variant="outline">{getTypeLabel(tontine.type)}</Badge>
-                    <Badge variant={tontine.rateType === 'variable' ? 'secondary' : 'default'} className="text-xs">
-                      Taux {tontine.rateType}
-                    </Badge>
-                    {!tontine.isActive && <Badge variant="destructive">Terminée</Badge>}
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 text-sm">
-                    <div>
-                      <span className="text-muted-foreground">Cotisation : </span>
-                      <span className="font-medium">{formatCurrency(tontine.montantCotisation)}</span>
+            tontines.map(tontine => {
+              const beneficiaire = tontine.prochainBeneficiaireId 
+                ? allMembers.find(m => m.id === tontine.prochainBeneficiaireId) 
+                : null;
+              return (
+                <Card key={tontine.id} className="cursor-pointer hover:shadow-md transition-shadow"
+                  onClick={() => setSelectedTontineId(tontine.id)}>
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between mb-2">
+                      <h3 className="font-semibold text-foreground">{tontine.name}</h3>
+                      <ChevronRight className="h-5 w-5 text-muted-foreground" />
                     </div>
-                    <div>
-                      <span className="text-muted-foreground">Collecté : </span>
-                      <span className="font-medium text-primary">{formatCurrency(tontine.totalCollecte)}</span>
+                    <div className="flex flex-wrap gap-2 mb-3">
+                      <Badge variant="outline">{getTypeLabel(tontine.type)}</Badge>
+                      <Badge variant={tontine.rateType === 'variable' ? 'secondary' : 'default'} className="text-xs">
+                        Taux {tontine.rateType}
+                      </Badge>
+                      {!tontine.isActive && <Badge variant="destructive">Terminée</Badge>}
                     </div>
-                  </div>
-                  <Progress value={(tontine.cycleActuel / tontine.totalCycles) * 100} className="h-2 mt-3" />
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Cycle {tontine.cycleActuel}/{tontine.totalCycles} • {tontine.dateDebut}{tontine.dateFin ? ` → ${tontine.dateFin}` : ''}
-                  </p>
-                </CardContent>
-              </Card>
-            ))
+                    {beneficiaire && (
+                      <div className="flex items-center gap-2 mb-3 p-2 bg-primary/5 rounded-lg">
+                        <MemberAvatar member={beneficiaire} size="sm" />
+                        <div>
+                          <p className="text-xs text-muted-foreground">Prochain bénéficiaire</p>
+                          <p className="text-sm font-medium">{beneficiaire.firstName} {beneficiaire.lastName}</p>
+                        </div>
+                        {tontine.prochainBeneficiaireDate && (
+                          <Badge variant="outline" className="ml-auto text-[10px]">
+                            {formatDateShort(tontine.prochainBeneficiaireDate)}
+                          </Badge>
+                        )}
+                      </div>
+                    )}
+                    <div className="grid grid-cols-2 gap-2 text-sm">
+                      <div>
+                        <span className="text-muted-foreground">Cotisation : </span>
+                        <span className="font-medium">{formatCurrency(tontine.montantCotisation)}</span>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground">Collecté : </span>
+                        <span className="font-medium text-primary">{formatCurrency(tontine.totalCollecte)}</span>
+                      </div>
+                    </div>
+                    <Progress value={(tontine.cycleActuel / tontine.totalCycles) * 100} className="h-2 mt-3" />
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Cycle {tontine.cycleActuel}/{tontine.totalCycles} • {tontine.dateDebut}{tontine.dateFin ? ` → ${tontine.dateFin}` : ''}
+                    </p>
+                  </CardContent>
+                </Card>
+              );
+            })
           )}
         </div>
 
@@ -307,7 +408,7 @@ const TontinesPage = () => {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-2">
-                  <Label>Cotisation min.</Label>
+                  <Label>Cotisation {createForm.rateType === 'unique' ? '' : 'min.'}</Label>
                   <Input type="number" value={createForm.montantCotisation} onChange={e => setCreateForm({ ...createForm, montantCotisation: e.target.value })} />
                 </div>
                 <div className="space-y-2">
@@ -366,7 +467,7 @@ const TontinesPage = () => {
           <CardContent className="p-4">
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <p className="text-xs text-muted-foreground">Cotisation min.</p>
+                <p className="text-xs text-muted-foreground">Cotisation {selectedTontine?.rateType === 'unique' ? '' : 'min.'}</p>
                 <p className="text-lg font-bold">{formatCurrency(selectedTontine?.montantCotisation || 0)}</p>
               </div>
               <div>
@@ -391,7 +492,10 @@ const TontinesPage = () => {
             <Button size="sm" variant="outline" onClick={handleShuffle}>
               <Shuffle className="h-4 w-4 mr-1" /> Tirage
             </Button>
-            <Button size="sm" variant="outline" onClick={() => setShowCotisationModal(true)}>
+            <Button size="sm" variant="outline" onClick={() => {
+              setCotisationSemaine(String(currentSemaine));
+              setShowCotisationModal(true);
+            }}>
               <Wallet className="h-4 w-4 mr-1" /> Cotisation
             </Button>
             <Button size="sm" variant="outline" onClick={() => {
@@ -432,6 +536,9 @@ const TontinesPage = () => {
                       Prévu le {formatDateShort(selectedTontine.prochainBeneficiaireDate)}
                     </p>
                   )}
+                  <p className="text-sm font-medium text-primary mt-1">
+                    Collecté ce cycle : {formatCurrency(currentCycleTotal)}
+                  </p>
                 </div>
               </div>
             </CardContent>
@@ -441,7 +548,12 @@ const TontinesPage = () => {
         {/* Cotisations this cycle */}
         <section>
           <SectionHeader title={`Cotisations - Cycle ${currentSemaine}`} icon={Wallet}
-            action={<Badge variant="secondary">{currentPayments.length}</Badge>} />
+            action={
+              <div className="flex items-center gap-2">
+                <Badge variant="secondary">{currentPayments.length} cotisation(s)</Badge>
+                <Badge variant="outline" className="text-primary">{formatCurrency(currentCycleTotal)}</Badge>
+              </div>
+            } />
           <Card>
             <CardContent className="p-0">
               {currentPayments.length > 0 ? currentPayments.map((payment, idx) => {
@@ -451,11 +563,13 @@ const TontinesPage = () => {
                   <div key={payment.id} className={`flex items-center justify-between p-3 ${idx < currentPayments.length - 1 ? 'border-b' : ''}`}>
                     <div className="flex items-center gap-3">
                       <MemberAvatar member={member} size="sm" />
-                      <span className="text-sm font-medium">{member.firstName} {member.lastName}</span>
+                      <div>
+                        <span className="text-sm font-medium">{member.firstName} {member.lastName}</span>
+                        <p className="text-[10px] text-muted-foreground">{formatDateShort(payment.date)}</p>
+                      </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold">{formatCurrency(payment.montant)}</span>
-                      {payment.isPaid ? <CheckCircle2 className="h-4 w-4 text-primary" /> : <Clock className="h-4 w-4 text-muted-foreground" />}
+                      <span className="text-sm font-semibold text-primary">{formatCurrency(payment.montant)}</span>
                       {isAdmin && (
                         <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-destructive"
                           onClick={() => deletePayment.mutateAsync(payment.id)}>
@@ -484,6 +598,7 @@ const TontinesPage = () => {
                 const unreceived = sortedTontineMembers.filter(m => !m.hasReceived);
                 const isInUnreceived = !tm.hasReceived;
                 const unreceivedIdx = unreceived.findIndex(m => m.id === tm.id);
+                const receivedTotal = getMemberReceivedTotal(tm.memberId);
                 
                 return (
                   <div key={tm.id} className={cn(
@@ -501,10 +616,17 @@ const TontinesPage = () => {
                       <MemberAvatar member={member} size="sm" />
                       <div>
                         <span className="text-sm font-medium">{member.firstName} {member.lastName}</span>
-                        {tm.hasReceived && (tm as any).dateReception && (
-                          <p className="text-[10px] text-muted-foreground">
-                            Reçu le {formatDateShort((tm as any).dateReception)}
-                          </p>
+                        {tm.hasReceived && (
+                          <div className="space-y-0.5">
+                            {(tm as any).dateReception && (
+                              <p className="text-[10px] text-muted-foreground">
+                                Reçu le {formatDateShort((tm as any).dateReception)}
+                              </p>
+                            )}
+                            <p className="text-[10px] text-primary font-medium">
+                              Cycle {tm.position} • {formatCurrency(receivedTotal)}
+                            </p>
+                          </div>
                         )}
                       </div>
                     </div>
@@ -583,14 +705,21 @@ const TontinesPage = () => {
         <DialogContent className="max-w-sm mx-4">
           <DialogHeader>
             <DialogTitle>Enregistrer une cotisation</DialogTitle>
+            <DialogDescription>Cycle {cotisationSemaine || currentSemaine}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
               <Label>Membre</Label>
-              <Select value={cotisationMemberId} onValueChange={setCotisationMemberId}>
+              <Select value={cotisationMemberId} onValueChange={v => {
+                setCotisationMemberId(v);
+                // Check if can pay
+                if (!canPayCurrentCycle(v)) {
+                  toast.error('Ce membre doit d\'abord cotiser aux cycles précédents');
+                }
+              }}>
                 <SelectTrigger><SelectValue placeholder="Sélectionner un membre" /></SelectTrigger>
                 <SelectContent>
-                  {tontineMembers.map(tm => {
+                  {cotisationEligibleMembers.map(tm => {
                     const m = allMembers.find(mem => mem.id === tm.memberId);
                     return m ? <SelectItem key={m.id} value={m.id}>{m.firstName} {m.lastName}</SelectItem> : null;
                   })}
@@ -600,16 +729,20 @@ const TontinesPage = () => {
             <div className="space-y-2">
               <Label>Montant</Label>
               <Input type="number" value={cotisationMontant} onChange={e => setCotisationMontant(e.target.value)}
-                placeholder={selectedTontine?.rateType === 'unique' ? String(selectedTontine.montantCotisation) : ''} />
+                readOnly={selectedTontine?.rateType === 'unique'}
+                className={selectedTontine?.rateType === 'unique' ? 'bg-muted' : ''} />
+              {selectedTontine?.rateType === 'unique' && (
+                <p className="text-xs text-muted-foreground">Montant fixe pour cette tontine</p>
+              )}
             </div>
             <div className="space-y-2">
-              <Label>Cycle (semaine)</Label>
+              <Label>Cycle</Label>
               <Input type="number" value={cotisationSemaine} onChange={e => setCotisationSemaine(e.target.value)}
                 placeholder={String(currentSemaine)} />
             </div>
           </div>
           <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setShowCotisationModal(false)}>Annuler</Button>
+            <Button variant="outline" onClick={() => { setShowCotisationModal(false); setCotisationMemberId(''); setCotisationMontant(''); setCotisationSemaine(''); }}>Annuler</Button>
             <Button onClick={handleAddCotisation} disabled={!cotisationMemberId || !cotisationMontant}>Enregistrer</Button>
           </DialogFooter>
         </DialogContent>
