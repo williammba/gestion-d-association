@@ -24,7 +24,7 @@ export const BottomNavigation = () => {
     : navItems;
 
   return (
-    <nav className="bottom-nav z-50">
+    <nav className="bottom-nav z-50 max-w-screen-xl mx-auto">
       <div className="flex items-center justify-around px-1">
         {displayItems.map(({ path, icon: Icon, label }) => {
           const isActive = location.pathname === path;
@@ -42,7 +42,7 @@ export const BottomNavigation = () => {
                 isActive ? 'text-primary' : 'text-muted-foreground'
               )} />
               <span className={cn(
-                'text-[10px] font-medium',
+                'text-[10px] sm:text-xs font-medium',
                 isActive ? 'text-primary' : 'text-muted-foreground'
               )}>
                 {label}
