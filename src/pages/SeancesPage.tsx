@@ -625,7 +625,7 @@ const SeancesPage = () => {
 
       {/* Modal Modifier séance */}
       <Dialog open={showEditModal} onOpenChange={setShowEditModal}>
-        <DialogContent className="max-w-md mx-4 max-h-[85vh] flex flex-col">
+        <DialogContent className="max-w-md mx-4 max-h-[calc(100dvh-3rem)] flex flex-col">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-sm sm:text-base">
               <Edit className="h-5 w-5 text-primary" />Modifier la séance
