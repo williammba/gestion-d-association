@@ -433,7 +433,7 @@ const SeancesPage = () => {
 
       {/* Modal détail séance */}
       <Dialog open={showDetailModal} onOpenChange={setShowDetailModal}>
-        <DialogContent className="max-w-md mx-4 max-h-[85vh] flex flex-col">
+        <DialogContent className="max-w-md mx-4 max-h-[calc(100dvh-3rem)] flex flex-col">
           <DialogHeader>
             <DialogTitle className="flex items-center justify-between text-sm sm:text-base">
               <span>Séance du {selectedSeance && formatDate(selectedSeance.date)}</span>
