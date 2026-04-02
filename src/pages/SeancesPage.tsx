@@ -514,7 +514,7 @@ const SeancesPage = () => {
 
       {/* Modal PV Editor */}
       <Dialog open={showPvModal} onOpenChange={setShowPvModal}>
-        <DialogContent className="max-w-lg mx-4 max-h-[85vh] flex flex-col">
+        <DialogContent className="max-w-lg mx-4 max-h-[calc(100dvh-3rem)] flex flex-col">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-sm sm:text-base">
               <FileText className="h-5 w-5 text-primary" />
