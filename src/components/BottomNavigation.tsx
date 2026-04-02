@@ -25,7 +25,7 @@ export const BottomNavigation = () => {
 
   return (
     <nav className="bottom-nav z-50 max-w-screen-xl mx-auto">
-      <div className="flex items-center justify-around px-1">
+      <div className="flex items-center justify-around px-0 overflow-x-auto scrollbar-hide">
         {displayItems.map(({ path, icon: Icon, label }) => {
           const isActive = location.pathname === path;
           return (
@@ -33,7 +33,7 @@ export const BottomNavigation = () => {
               key={path}
               to={path}
               className={cn(
-                'bottom-nav-item flex-1',
+                'bottom-nav-item flex-shrink-0 min-w-[3.2rem]',
                 isActive && 'active'
               )}
             >
@@ -42,7 +42,7 @@ export const BottomNavigation = () => {
                 isActive ? 'text-primary' : 'text-muted-foreground'
               )} />
               <span className={cn(
-                'text-[10px] sm:text-xs font-medium',
+                'text-[9px] sm:text-xs font-medium truncate max-w-[3.5rem] sm:max-w-none text-center',
                 isActive ? 'text-primary' : 'text-muted-foreground'
               )}>
                 {label}
