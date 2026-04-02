@@ -18,7 +18,7 @@ import {
   Edit,
   UserCog
 } from 'lucide-react';
-import heroBg from '@/assets/hero-bg.jpg';
+import heroBg from '@/assets/hero-bg.png';
 
 const LandingPage = () => {
   const navigate = useNavigate();
