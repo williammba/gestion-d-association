@@ -247,7 +247,7 @@ const SeancesPage = () => {
 
   // Shared form component to avoid duplication
   const SeanceForm = () => (
-    <div className="space-y-4">
+    <div className="space-y-4 pb-2">
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2">
           <Label>Date</Label>
@@ -271,8 +271,18 @@ const SeancesPage = () => {
         <MemberSearchSelect members={members} value={formData.secretaireSeance} onValueChange={(v) => setFormData({...formData, secretaireSeance: v})} placeholder="Sélectionner le secrétaire" />
       </div>
       <div className="space-y-2">
-        <Label>Ordre du jour (un point par ligne)</Label>
-        <Textarea placeholder="Lecture du compte-rendu&#10;Tontine de présence&#10;..." value={formData.ordreJour} onChange={(e) => setFormData({...formData, ordreJour: e.target.value})} rows={4} />
+        <Label className="flex items-center gap-2">
+          <FileText className="h-4 w-4 text-primary" />
+          Ordre du jour (un point par ligne)
+        </Label>
+        <Textarea 
+          placeholder={"1. Lecture du compte-rendu\n2. Tontine de présence\n3. Questions diverses\n..."} 
+          value={formData.ordreJour} 
+          onChange={(e) => setFormData({...formData, ordreJour: e.target.value})} 
+          rows={5}
+          className="text-xs sm:text-sm"
+        />
+        <p className="text-[10px] text-muted-foreground">Chaque ligne sera un point de l'ordre du jour</p>
       </div>
     </div>
   );
