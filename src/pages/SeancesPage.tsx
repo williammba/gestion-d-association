@@ -622,6 +622,9 @@ const SeancesPage = () => {
             <DialogTitle className="flex items-center gap-2 text-sm sm:text-base">
               <Plus className="h-5 w-5 text-primary" />Planifier une séance
             </DialogTitle>
+            <DialogDescription className="text-xs sm:text-sm">
+              Remplissez les informations de la séance, y compris l'ordre du jour
+            </DialogDescription>
           </DialogHeader>
           <ScrollArea className="flex-1 pr-3">
             <SeanceForm />
