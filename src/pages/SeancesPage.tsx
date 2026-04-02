@@ -607,7 +607,7 @@ const SeancesPage = () => {
 
       {/* Modal Ajouter séance */}
       <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
-        <DialogContent className="max-w-md mx-4 max-h-[85vh] flex flex-col">
+        <DialogContent className="max-w-md mx-4 max-h-[calc(100dvh-3rem)] flex flex-col">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-sm sm:text-base">
               <Plus className="h-5 w-5 text-primary" />Planifier une séance
